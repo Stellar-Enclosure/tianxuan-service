@@ -528,8 +528,11 @@ tianxuan:
   dtp:
     redis:
       enabled: ${TIANXUAN_DTP_REDIS_ENABLED:true}
+      ssl: ${TIANXUAN_DTP_REDIS_SSL:false}
+      cluster: ${TIANXUAN_DTP_REDIS_CLUSTER:false}
       host: ${TIANXUAN_DTP_REDIS_HOST:127.0.0.1}
       port: ${TIANXUAN_DTP_REDIS_PORT:6379}
+      username: ${TIANXUAN_DTP_REDIS_USERNAME:}
       password: ${TIANXUAN_DTP_REDIS_PASSWORD:}
       database: ${TIANXUAN_DTP_REDIS_DATABASE:0}
       pool-size: ${TIANXUAN_DTP_REDIS_POOL_SIZE:16}

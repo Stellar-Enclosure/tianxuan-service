@@ -31,20 +31,50 @@ public class TianxuanDtpInfrastructureConfig {
     @ConditionalOnProperty(prefix = "tianxuan.dtp.redis", name = "enabled", havingValue = "true", matchIfMissing = true)
     public RedissonClient tianxuanDtpRedissonClient(TianxuanDtpProperties properties) {
         TianxuanDtpProperties.Redis redis = properties.getRedis();
-        Config config = DtpRedisCodecFactory.createSingleServerConfig(
-                redis.getHost(),
-                redis.getPort(),
-                redis.getPassword(),
-                redis.getDatabase(),
-                redis.getPoolSize(),
-                redis.getMinIdleSize(),
-                redis.getIdleTimeout(),
-                redis.getConnectTimeout(),
-                redis.getRetryAttempts(),
-                redis.getRetryInterval(),
-                redis.getPingInterval(),
-                redis.isKeepAlive()
-        );
+        String scheme = redis.isSsl() ? "rediss://" : "redis://";
+        String address = scheme + redis.getHost() + ":" + redis.getPort();
+        Config config;
+        if (redis.isCluster()) {
+            config = new Config();
+            config.setCodec(DtpRedisCodecFactory.createCodec());
+            org.redisson.config.ClusterServersConfig clusterConfig = config.useClusterServers()
+                    .addNodeAddress(address)
+                    .setMasterConnectionPoolSize(redis.getPoolSize())
+                    .setMasterConnectionMinimumIdleSize(redis.getMinIdleSize())
+                    .setSlaveConnectionPoolSize(redis.getPoolSize())
+                    .setSlaveConnectionMinimumIdleSize(redis.getMinIdleSize())
+                    .setIdleConnectionTimeout(redis.getIdleTimeout())
+                    .setConnectTimeout(redis.getConnectTimeout())
+                    .setRetryAttempts(redis.getRetryAttempts())
+                    .setRetryInterval(redis.getRetryInterval())
+                    .setPingConnectionInterval(redis.getPingInterval())
+                    .setKeepAlive(redis.isKeepAlive());
+            if (StringUtils.hasText(redis.getUsername())) {
+                clusterConfig.setUsername(redis.getUsername());
+            }
+            if (StringUtils.hasText(redis.getPassword())) {
+                clusterConfig.setPassword(redis.getPassword());
+            }
+        } else {
+            config = DtpRedisCodecFactory.createSingleServerConfig(
+                    redis.getHost(),
+                    redis.getPort(),
+                    redis.getPassword(),
+                    redis.getDatabase(),
+                    redis.getPoolSize(),
+                    redis.getMinIdleSize(),
+                    redis.getIdleTimeout(),
+                    redis.getConnectTimeout(),
+                    redis.getRetryAttempts(),
+                    redis.getRetryInterval(),
+                    redis.getPingInterval(),
+                    redis.isKeepAlive()
+            );
+            config.useSingleServer().setAddress(address);
+            if (StringUtils.hasText(redis.getUsername())) {
+                config.useSingleServer().setUsername(redis.getUsername());
+            }
+        }
         return Redisson.create(config);
     }
 

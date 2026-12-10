@@ -36,9 +36,14 @@ public class TianxuanDtpProperties {
         @Builder.Default
         private boolean enabled = true;
         @Builder.Default
+        private boolean ssl = false;
+        @Builder.Default
+        private boolean cluster = false;
+        @Builder.Default
         private String host = "127.0.0.1";
         @Builder.Default
         private int port = 6379;
+        private String username;
         @ToString.Exclude
         private String password;
         @Builder.Default
