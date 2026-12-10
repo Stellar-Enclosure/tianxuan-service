@@ -1,5 +1,10 @@
 package top.egon.cola.platform.tianxuan.starter.config;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -11,7 +16,11 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.StringUtils;
+import org.springframework.web.filter.OncePerRequestFilter;
 import top.egon.cola.platform.tianxuan.adapter.filter.OrganizationAuthContextFilter;
+
+import java.io.IOException;
 
 /**
  * Fallback stateless security chain used only when Tianquan-Shoubing OAuth2 is explicitly disabled
@@ -43,6 +52,32 @@ public class InternalOpsSecurityConfiguration {
             @Qualifier("organizationAuthContextFilter") OrganizationAuthContextFilter filter) {
         FilterRegistrationBean<OrganizationAuthContextFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean("internalOpsTenantMdcFilterRegistration")
+    FilterRegistrationBean<OncePerRequestFilter> internalOpsTenantMdcFilterRegistration() {
+        FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>(new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request,
+                                            HttpServletResponse response,
+                                            FilterChain filterChain) throws ServletException, IOException {
+                boolean added = false;
+                if (!StringUtils.hasText(MDC.get("tenantId"))) {
+                    String header = request.getHeader("X-Tenant-Id");
+                    MDC.put("tenantId", StringUtils.hasText(header) ? header.trim() : "0");
+                    added = true;
+                }
+                try {
+                    filterChain.doFilter(request, response);
+                } finally {
+                    if (added) {
+                        MDC.remove("tenantId");
+                    }
+                }
+            }
+        });
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
         return registration;
     }
 }
