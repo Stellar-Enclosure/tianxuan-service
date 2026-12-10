@@ -65,7 +65,7 @@ public class InternalOpsSecurityConfiguration {
                 boolean added = false;
                 if (!StringUtils.hasText(MDC.get("tenantId"))) {
                     String header = request.getHeader("X-Tenant-Id");
-                    MDC.put("tenantId", StringUtils.hasText(header) ? header.trim() : "0");
+                    MDC.put("tenantId", StringUtils.hasText(header) ? header.trim() : "1");
                     added = true;
                 }
                 try {

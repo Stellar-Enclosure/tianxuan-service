@@ -109,11 +109,11 @@ public class PrometheusDtpMetricsClient {
             String body = restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/api/v1/query_range")
-                            .queryParam("query", promQl)
-                            .queryParam("start", start.getEpochSecond())
-                            .queryParam("end", end.getEpochSecond())
-                            .queryParam("step", step)
-                            .build())
+                            .queryParam("query", "{query}")
+                            .queryParam("start", "{start}")
+                            .queryParam("end", "{end}")
+                            .queryParam("step", "{step}")
+                            .build(promQl, start.getEpochSecond(), end.getEpochSecond(), step))
                     .retrieve()
                     .body(String.class);
             return parseMatrixResponse(metricKey, promQl, body);
