@@ -1,7 +1,9 @@
 package top.egon.cola.platform.tianxuan.starter.config;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -9,6 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import top.egon.cola.platform.tianxuan.adapter.filter.OrganizationAuthContextFilter;
 
 /**
  * Fallback stateless security chain used only when Tianquan-Shoubing OAuth2 is explicitly disabled
@@ -33,5 +36,13 @@ public class InternalOpsSecurityConfiguration {
                         .requestMatchers("/api/v1/tianxuan/**").permitAll()
                         .anyRequest().denyAll());
         return http.build();
+    }
+
+    @Bean("internalOpsDisableAuthContextFilterRegistration")
+    FilterRegistrationBean<OrganizationAuthContextFilter> disableAuthContextFilterRegistration(
+            @Qualifier("organizationAuthContextFilter") OrganizationAuthContextFilter filter) {
+        FilterRegistrationBean<OrganizationAuthContextFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 }
