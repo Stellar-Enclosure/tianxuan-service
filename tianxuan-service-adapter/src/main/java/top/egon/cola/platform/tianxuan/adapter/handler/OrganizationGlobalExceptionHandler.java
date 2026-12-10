@@ -9,6 +9,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.access.AccessDeniedException;
@@ -36,21 +37,33 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 public class OrganizationGlobalExceptionHandler {
     @Qualifier("rbac3AuthorizationExceptionHandler")
-    private final Rbac3AuthorizationExceptionHandler securityErrors;
+    private final ObjectProvider<Rbac3AuthorizationExceptionHandler> securityErrorsProvider;
 
     @ExceptionHandler(AuthorizationDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAuthorization(AuthorizationDeniedException failure) {
+        Rbac3AuthorizationExceptionHandler securityErrors = securityErrorsProvider.getIfAvailable();
+        if (securityErrors == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("code", "AUTHORIZATION_DENIED", "message", failure.getMessage()));
+        }
         return confirmedDenial() ? securityErrors.denied(failure) : auditUnavailable();
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleScopeOrFields(AccessDeniedException failure) {
+        Rbac3AuthorizationExceptionHandler securityErrors = securityErrorsProvider.getIfAvailable();
+        if (securityErrors == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("code", "AUTHORIZATION_DENIED", "message", failure.getMessage()));
+        }
         return confirmedDenial() ? securityErrors.fieldDenied(
                 new org.springframework.security.authorization.AuthorizationDeniedException(failure.getMessage())) : auditUnavailable();
     }
 
     @ExceptionHandler(RuntimeUnavailableException.class)
     public ResponseEntity<Map<String, Object>> handleSecurityUnavailable(RuntimeUnavailableException failure) {
+        Rbac3AuthorizationExceptionHandler securityErrors = securityErrorsProvider.getIfAvailable();
+        if (securityErrors == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("code", "AUTHORIZATION_UNAVAILABLE", "message", failure.getMessage()));
+        }
         return securityErrors.unavailable(failure);
     }
 

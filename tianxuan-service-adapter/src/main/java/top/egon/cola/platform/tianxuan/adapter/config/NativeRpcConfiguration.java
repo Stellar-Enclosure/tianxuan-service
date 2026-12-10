@@ -23,7 +23,6 @@ import java.util.Optional;
 
 /** Wires typed conversion and Jakarta validation into native RPC adapters. */
 @Configuration(value = "nativeRpcConfiguration", proxyBeanMethods = false)
-@EnableMethodSecurity
 @Slf4j
 public class NativeRpcConfiguration {
 
