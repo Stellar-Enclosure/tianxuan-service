@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -34,6 +35,7 @@ import top.egon.cola.platform.tianquan.shoubing.starter.security.IdpSecurityObse
 /** Owns the stateless USER business boundary; the existing higher-priority document chain retains its SERVICE policy. */
 @Configuration(value = "nativeHttpSecurityConfiguration", proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnProperty(prefix = "egon.cola.platform.tianquan.shoubing", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableMethodSecurity
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Slf4j
