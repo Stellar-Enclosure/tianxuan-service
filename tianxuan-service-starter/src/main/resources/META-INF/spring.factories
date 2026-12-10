@@ -1,0 +1,2 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+top.egon.cola.platform.tianxuan.starter.config.encryption.ConfigDecryptEnvironmentPostProcessor

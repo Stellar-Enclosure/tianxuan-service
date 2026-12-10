@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "producers": [
+    {
+      "producerId": "tianxuan-service-java",
+      "module": "tianxuan-service-starter",
+      "artifactFile": "tianxuan-service-exec.jar",
+      "sourceModule": "tianxuan-service-starter"
+    }
+  ]
+}

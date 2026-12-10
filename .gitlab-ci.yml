@@ -1,0 +1,14 @@
+include:
+  - project: stellar-enclosure/ci-templates
+    ref: "1dad52d9bd3a36247bbaff70171e4bbbf062f1f6"
+    file: /templates/java-service.yml
+
+variables:
+  STELLAR_CI_TEMPLATE_REF: "1dad52d9bd3a36247bbaff70171e4bbbf062f1f6"
+  STELLAR_MAVEN_SKIP_TESTS: "true"
+  MAVEN_ARGS: ""
+  STELLAR_IMAGE: tianxuan-service
+  STELLAR_MAVEN_MODULES: ":tianxuan-service-starter"
+  STELLAR_JAR_PATH: tianxuan-service-starter/target/tianxuan-service-starter-0.0.1.jar
+  STELLAR_DOCKERFILE: deploy/container/Dockerfile
+  STELLAR_GENERATE_WORKER_PROBE: "false"

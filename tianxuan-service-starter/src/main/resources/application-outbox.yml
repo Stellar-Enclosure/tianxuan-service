@@ -1,0 +1,40 @@
+egon:
+  cola:
+    component:
+      mybatis-plus:
+        tenant-id:
+          ignored-tables: [egon_cola_outbox_message, egon_cola_outbox_queue_member, egon_cola_outbox_queue_lease, ddl_history]
+        ddl:
+          previous-route-exclusions:
+            - [egon_cola_outbox_message, egon_cola_outbox_queue_member, egon_cola_outbox_queue_lease, ddl_history]
+          targets:
+            - { logical-name: master_data, schema: public, role: MASTER_DATA, manifest-resource: "classpath:db/egon-mp/repository-manifest.json" }
+            - { logical-name: shard_0, schema: public, role: SHARD, manifest-resource: "classpath:db/egon-mp/repository-manifest.json" }
+            - { logical-name: shard_1, schema: public, role: SHARD, manifest-resource: "classpath:db/egon-mp/repository-manifest.json" }
+            - { logical-name: master_data, schema: egon_outbox, role: MASTER_DATA, manifest-resource: "classpath:db/egon-outbox-mp/manifest.json" }
+            - { logical-name: shard_0, schema: egon_outbox, role: MASTER_DATA, manifest-resource: "classpath:db/egon-outbox-mp/manifest.json" }
+            - { logical-name: shard_1, schema: egon_outbox, role: MASTER_DATA, manifest-resource: "classpath:db/egon-outbox-mp/manifest.json" }
+        sharding:
+          tables:
+            egon_cola_outbox_message:
+              type: TECHNICAL_GROUP
+              data-source: master_data
+              shard-groups: [master_data, shard_0, shard_1]
+              sharding-column: shard_slot
+              schema: egon_outbox
+            egon_cola_outbox_queue_member:
+              type: TECHNICAL_GROUP
+              data-source: master_data
+              shard-groups: [master_data, shard_0, shard_1]
+              sharding-column: shard_slot
+              schema: egon_outbox
+            egon_cola_outbox_queue_lease:
+              type: TECHNICAL_GROUP
+              data-source: master_data
+              shard-groups: [master_data, shard_0, shard_1]
+              sharding-column: shard_slot
+              schema: egon_outbox
+            ddl_history:
+              type: SINGLE
+              data-source: master_data
+              schema: egon_outbox

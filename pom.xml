@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project child.project.url.inherit.append.path="false" xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>top.egon</groupId>
+        <artifactId>stellar-enclosure-archetypes-parent</artifactId>
+        <version>0.0.1</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>top.egon</groupId>
+    <artifactId>tianxuan-service</artifactId>
+    <version>0.0.1</version>
+    <packaging>pom</packaging>
+    <name>tianxuan-service</name>
+    <description>Student management organization sample based on Stellar Enclosure web architecture</description>
+
+    <properties>
+        <permission.business>example</permission.business>
+        <permission.application>tianxuan-service</permission.application>
+        <permission.producer>tianxuan-service-java</permission.producer>
+        <permission.repository>tianxuan-service</permission.repository>
+        <permission.ownedKeyPrefixes>tianxuan-service.api.,tianxuan-service.field.</permission.ownedKeyPrefixes>
+        <permission.managedPackages>top.egon.cola.platform.tianxuan.adapter</permission.managedPackages>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- Shared defaults for Maven run and the external Java argument file. -->
+        <run.profile>dev</run.profile>
+        <run.jvm-args>-Xms256m -Xmx512m</run.jvm-args>
+        <run.server-port>8080</run.server-port>
+        <run.config-location>optional:file:./config/override.yml</run.config-location>
+    </properties>
+
+    <modules>
+        <module>tianxuan-service-common</module>
+        <module>tianxuan-service-facade</module>
+        <module>tianxuan-service-domain</module>
+        <module>tianxuan-service-application</module>
+        <module>tianxuan-service-infrastructure</module>
+        <module>tianxuan-service-adapter</module>
+        <module>tianxuan-service-starter</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>stellar-enclosure-component-transactional-outbox-starter</artifactId>
+                <version>${stellar-enclosure.outbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-facade</artifactId>
+                <version>0.0.1</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-application</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-infrastructure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-adapter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>top.egon</groupId>
+                <artifactId>tianxuan-service-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <parameters>true</parameters>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok-mapstruct-binding</artifactId>
+                            <version>${lombok.mapstruct.binding.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.github.linpeilie</groupId>
+                            <artifactId>mapstruct-plus-processor</artifactId>
+                            <version>${mapstruct-plus.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <spring.profiles.active>test</spring.profiles.active>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>dev</id>
+            <properties>
+                <run.profile>dev</run.profile>
+            </properties>
+        </profile>
+        <profile>
+            <id>test</id>
+            <properties>
+                <run.profile>test</run.profile>
+                <run.jvm-args>-Xms512m -Xmx1g</run.jvm-args>
+            </properties>
+        </profile>
+        <profile>
+            <id>prod</id>
+            <properties>
+                <run.profile>prod</run.profile>
+                <run.jvm-args>-Xms1g -Xmx2g -XX:+ExitOnOutOfMemoryError</run.jvm-args>
+            </properties>
+        </profile>
+    </profiles>
+</project>

@@ -1,0 +1,15 @@
+{
+  "family": "web",
+  "scripts": [
+    {
+      "version": "20261201_002",
+      "path": "db/egon-mp/V20261201_002__prepare_transactional_outbox_schema.sql",
+      "sha256": "64c8f9efaa3420a7a8704da98e35e58f2b1700aa495979946347dd28d28f1c22"
+    },
+    {
+      "version": "20261210_001",
+      "path": "db/egon-mp/V20261210_001__init_tianxuan_dtp_audit_schema.sql",
+      "sha256": "b458ad2e633e046789e61d9faab01a413893a24eb8e977b96e4af44807f691f9"
+    }
+  ]
+}

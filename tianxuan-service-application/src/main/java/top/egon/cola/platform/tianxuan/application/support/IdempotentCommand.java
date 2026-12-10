@@ -1,0 +1,30 @@
+package top.egon.cola.platform.tianxuan.application.support;
+
+import top.egon.cola.platform.tianxuan.common.exception.OrganizationApplicationException;
+import top.egon.cola.platform.tianxuan.common.enums.OrganizationFailureType;
+import top.egon.cola.platform.tianxuan.domain.service.CommandIdempotencyService;
+
+import java.util.function.Supplier;
+
+public final class IdempotentCommand {
+    private IdempotentCommand() {}
+
+    public static <T> T execute(
+            CommandIdempotencyService port, String operation, String requestId, Supplier<T> action) {
+        if (!port.claim(operation, requestId)) {
+            throw new OrganizationApplicationException(
+                OrganizationFailureType.CONFLICT, "ORG_CONFLICT", "Duplicate command request");
+        }
+        try {
+            return action.get();
+        } catch (RuntimeException | Error failure) {
+            port.release(operation, requestId);
+            throw failure;
+        }
+    }
+
+    public static void execute(
+            CommandIdempotencyService port, String operation, String requestId, Runnable action) {
+        execute(port, operation, requestId, () -> { action.run(); return null; });
+    }
+}

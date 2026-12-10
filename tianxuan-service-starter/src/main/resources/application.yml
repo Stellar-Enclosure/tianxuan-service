@@ -1,0 +1,549 @@
+spring:
+  graphql:
+    schema:
+      locations: classpath*:graphql/**/
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+    codecs:
+      preferred-json-mapper: jackson2
+  security:
+    oauth2:
+      client:
+        registration:
+          tianshuregistration:
+            provider: native-control
+            client-id: ${NATIVE_CONTROL_CLIENT_ID:}
+            client-secret: ${NATIVE_CONTROL_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+            client-authentication-method: client_secret_basic
+            scope: ${NATIVE_CONTROL_SCOPES:}
+          native-tenant-one:
+            provider: native-tenant-one
+            client-id: ${NATIVE_SERVICE_CLIENT_ID:}
+            client-secret: ${NATIVE_SERVICE_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+            client-authentication-method: client_secret_basic
+            scope: service:authorization:snapshot
+          native-tenant-two:
+            provider: native-tenant-two
+            client-id: ${NATIVE_SERVICE_CLIENT_ID:}
+            client-secret: ${NATIVE_SERVICE_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+            client-authentication-method: client_secret_basic
+            scope: service:authorization:snapshot
+        provider:
+          native-control:
+            token-uri: ${NATIVE_CONTROL_TOKEN_URI:}
+          native-tenant-one:
+            token-uri: ${NATIVE_TENANT_ONE_TOKEN_URI:}
+          native-tenant-two:
+            token-uri: ${NATIVE_TENANT_TWO_TOKEN_URI:}
+
+  data:
+    redis:
+      cluster:
+        nodes: ${REDIS_CLUSTER_NODES}
+      username: ${REDIS_USERNAME}
+      password: ${REDIS_PASSWORD}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
+  application:
+    name: ${APP_NAME:tianxuan-service}
+  autoconfigure:
+    exclude:
+      - org.redisson.spring.starter.RedissonAutoConfigurationV4
+  profiles:
+    default: dev
+  config:
+    import:
+      - classpath:egon-mybatis-plus-sharding.yml
+      - optional:file:./config/application-secrets.yml
+      - optional:configtree:/run/secrets/
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
+  task:
+    execution:
+      thread-name-prefix: ${ASYNC_THREAD_NAME_PREFIX:egon-async-}
+      shutdown:
+        await-termination: true
+        await-termination-period: ${ASYNC_AWAIT_TERMINATION:30s}
+      pool:
+        core-size: ${ASYNC_CORE_SIZE:8}
+        max-size: ${ASYNC_MAX_SIZE:32}
+        queue-capacity: ${ASYNC_QUEUE_CAPACITY:500}
+    scheduling:
+      shutdown:
+        await-termination: true
+        await-termination-period: ${SCHEDULING_AWAIT_TERMINATION:30s}
+  jackson2:
+    time-zone: UTC
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+      fail-on-empty-beans: false
+    deserialization:
+      fail-on-unknown-properties: false
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+  sql:
+    init:
+      mode: never
+
+egon:
+  cola:
+    component:
+      transactional-outbox:
+        enabled: ${organization.integrations.rabbit.enabled:false}
+        rabbitmq:
+          enabled: ${organization.integrations.rabbit.enabled:false}
+        storage:
+          type: MYBATIS_PLUS
+          data-source-bean-name: dataSource
+          transaction-manager-bean-name: transactionManager
+          mp:
+            auto-initialize-ddl: ${EGON_MP_AUTO_MIGRATE:false}
+      id:
+        enabled: true
+        max-clock-backward: PT0.005S
+        redis:
+          enabled: true
+          env: ${EGON_ID_REDIS_ENV}
+          app: ${EGON_ID_REDIS_APP}
+          lease-duration: ${EGON_ID_REDIS_LEASE_DURATION:5m}
+          renew-interval: ${EGON_ID_REDIS_RENEW_INTERVAL:1m}
+      cache:
+        enabled: true
+        node-id: ""
+        key-prefix: egon:cola:cache:v2:${spring.application.name}
+        tenant-mdc-key: tenantId
+        second-evict-delay: PT5S
+        redis:
+          topic: "egon:cola:cache:event"
+        l1:
+          max-size: 10000
+        ttl:
+          l1-expire: PT5M
+          l1-jitter: PT2M
+          l2-expire: PT1H
+          l2-jitter: PT20M
+          null-expire: PT60S
+        batch:
+          max-keys: 1000
+        lock:
+          wait-time: PT0.5S
+          lease-time: PT10S
+      mybatis-plus:
+        enabled: true
+        tenant-id:
+          mdc-key: tenantId
+          ignored-tables: []
+        audit:
+          user-id-mdc-key: userId
+        pagination:
+          enabled: true
+          max-page-size: 500
+          overflow: false
+        batch:
+          default-size: 1000
+          max-chunk-size: 1000
+          max-collection-size: 10000
+        block-attack:
+          enabled: true
+        optimistic-locker:
+          enabled: true
+        dynamic-table-name:
+          enabled: false
+          tables: {}
+        illegal-sql:
+          enabled: false
+        ddl:
+          enabled: true
+          lock-timeout: PT30S
+          statement-timeout: PT300S
+          topology-ready-timeout: PT60S
+        local-write-guard:
+          enabled: true
+          allowed-root-statements: {}
+        sharding:
+          enabled: true
+          mode: ${APP_DATASOURCE_MODE:SHARDING}
+          config-style: STRATEGY
+          transaction-default-type: LOCAL
+          data-sources:
+            - name: master_data
+              logical-name: master_data
+              role: PRIMARY
+              driver-class-name: ${ORGANIZATION_SHARDING_DRIVER_CLASS_NAME:org.postgresql.Driver}
+              jdbc-url: ${ORGANIZATION_SHARDING_MASTER_DATA_URL}
+              username: ${ORGANIZATION_SHARDING_USERNAME}
+              password: "${ORGANIZATION_SHARDING_PASSWORD:}"
+            - name: shard_0
+              logical-name: shard_0
+              role: PRIMARY
+              driver-class-name: ${ORGANIZATION_SHARDING_DRIVER_CLASS_NAME:org.postgresql.Driver}
+              jdbc-url: ${ORGANIZATION_SHARDING_SHARD_0_URL}
+              username: ${ORGANIZATION_SHARDING_USERNAME}
+              password: "${ORGANIZATION_SHARDING_PASSWORD:}"
+            - name: shard_1
+              logical-name: shard_1
+              role: PRIMARY
+              driver-class-name: ${ORGANIZATION_SHARDING_DRIVER_CLASS_NAME:org.postgresql.Driver}
+              jdbc-url: ${ORGANIZATION_SHARDING_SHARD_1_URL}
+              username: ${ORGANIZATION_SHARDING_USERNAME}
+              password: "${ORGANIZATION_SHARDING_PASSWORD:}"
+          tables:
+            users:
+              type: SINGLE
+              data-source: master_data
+            roles:
+              type: SINGLE
+              data-source: master_data
+            permissions:
+              type: SINGLE
+              data-source: master_data
+            user_roles:
+              type: SINGLE
+              data-source: master_data
+            role_permissions:
+              type: SINGLE
+              data-source: master_data
+            grades:
+              type: SINGLE
+              data-source: master_data
+            school_classes:
+              type: STANDARD_TENANT_ID
+              sharding-column: tenant_id
+            school_class_users:
+              type: STANDARD_TENANT_ID
+              sharding-column: tenant_id
+      rpc:
+        enabled: ${RPC_ENABLED:true}
+        transport: h2c
+        identity:
+          env: ${APP_ENV:dev}
+          host: ${POD_IP:${HOSTNAME:local}}
+          instance-id: ${POD_UID:${HOSTNAME:local}}
+        provider:
+          enabled: ${RPC_ENABLED:true}
+          bind-address: ${RPC_BIND_ADDRESS:0.0.0.0}
+          port: ${RPC_PORT:50051}
+        consumer:
+          enabled: false
+          default-timeout-ms: 3000
+          bindings: {}
+      tianshu:
+        tenant-id: ${TIANSHU_TENANT_ID:}
+        enabled: ${TIANSHU_CONFIG_ENABLED:false}
+        baseline:
+          file: ${TIANSHU_CONFIG_BASELINE_FILE:/var/run/tianshu/config/baseline.json}
+          scope:
+            tenant-id: ${TIANSHU_TENANT_ID:}
+            biz-code: ${TIANSHU_BIZ_CODE:student-management}
+            env: ${APP_ENV:dev}
+            app-code: ${TIANSHU_APP_CODE:${spring.application.name}}
+            resource-name: application.yml
+          target:
+            binding-id: ${TIANSHU_CONFIG_TARGET_BINDING_ID:}
+            binding-revision: ${TIANSHU_CONFIG_TARGET_BINDING_REVISION:}
+            cluster-id: ${CLUSTER_ID:}
+            kubernetes-namespace: ${POD_NAMESPACE:}
+            workload-uid: ${WORKLOAD_UID:}
+            container-name: ${CONTAINER_NAME:application}
+        delivery:
+          enabled: ${TIANSHU_CONFIG_ENABLED:false}
+          service-origin: ${TIANSHU_CONFIG_SERVICE_ORIGIN:http://tianshu-config.platform-system.svc.cluster.local}
+          workload-token-file: ${TIANSHU_WORKLOAD_TOKEN_FILE:/var/run/tianshu/identity/workload-token}
+          state-directory: ${TIANSHU_CONFIG_STATE_DIRECTORY:/var/run/tianshu/state}
+          pod-uid: ${POD_UID:}
+          registration-id: ${TIANSHU_CONFIG_REGISTRATION_ID:}
+          app-id: ${TIANSHU_CONFIG_APP_ID:}
+          identity-tenant-id: ${TIANSHU_CONFIG_IDENTITY_TENANT_ID:}
+          expected-issuer: ${TIANSHU_CONFIG_ISSUER:}
+          canonical-audience: ${TIANSHU_CONFIG_RESOURCE_URI:}
+          request-timeout: ${TIANSHU_CONFIG_REQUEST_TIMEOUT:15s}
+          poll-interval: ${TIANSHU_CONFIG_POLL_INTERVAL:30s}
+          max-stale: ${TIANSHU_CONFIG_MAX_STALE:5m}
+          allow-offline-start: false
+          baseline-valid-until: ${TIANSHU_CONFIG_BASELINE_VALID_UNTIL:}
+      yuheng:
+        openapi:
+          enabled: ${OPENAPI_GOVERNANCE_ENABLED:false}
+    platform:
+      tianquan:
+        shoubing:
+          enabled: true
+          register-filter: false
+          issuer: ${TIANQUAN_SHOUBING_ISSUER:}
+          jwk-set-uri: ${TIANQUAN_SHOUBING_JWK_SET_URI:}
+          resource-server-id: ${TIANQUAN_SHOUBING_RESOURCE_SERVER_ID:}
+          resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+          clock-skew: PT30S
+          trusted-issuers:
+            tenant-one:
+              issuer: ${NATIVE_TENANT_ONE_ISSUER:}
+              jwks-uri: ${NATIVE_TENANT_ONE_JWKS_URI:}
+              realm-key: ${NATIVE_TENANT_ONE_REALM_KEY:}
+              realm-type: TENANT
+              tenant-id: ${NATIVE_TENANT_ONE_ID:}
+              status: ACTIVE
+              trust-version: ${NATIVE_TENANT_ONE_TRUST_VERSION:1}
+            tenant-two:
+              issuer: ${NATIVE_TENANT_TWO_ISSUER:}
+              jwks-uri: ${NATIVE_TENANT_TWO_JWKS_URI:}
+              realm-key: ${NATIVE_TENANT_TWO_REALM_KEY:}
+              realm-type: TENANT
+              tenant-id: ${NATIVE_TENANT_TWO_ID:}
+              status: ACTIVE
+              trust-version: ${NATIVE_TENANT_TWO_TRUST_VERSION:1}
+          revocation:
+            mode: STRICT_SHARED
+            primary-endpoint: ${OAUTH_REVOCATION_PRIMARY_ENDPOINT:}
+            timeout: PT0.5S
+            epoch: ${OAUTH_REVOCATION_EPOCH:}
+          jwks-cache:
+            ttl: PT300S
+            max-issuers: 1000
+            connect-timeout: PT2S
+            read-timeout: PT5S
+          usage-observation:
+            enabled: true
+            receiver: APPLICATION
+            fallback-issuer: ${TIANQUAN_SHOUBING_ISSUER:}
+            allow-local-plaintext: false
+          audit:
+            stream: egon:oauth:audit:v1
+            spool-directory: ${NATIVE_OAUTH_AUDIT_SPOOL_DIRECTORY:}
+            spool-max-bytes: 1073741824
+            hmac-key-file: ${NATIVE_OAUTH_AUDIT_HMAC_KEY_FILE:}
+            replay-initial-delay: 5000
+            replay-delay: 5000
+            delivery:
+              receipt-ttl: PT1H
+              confirmation-timeout: PT30S
+              batch-size: 100
+          service-client:
+            app-id: tianxuan-service
+            registration-id: tianshuregistration
+            credential-versions:
+              tianshuregistration: ${NATIVE_CONTROL_CREDENTIAL_VERSION:1}
+              native-tenant-one: ${NATIVE_TENANT_ONE_CREDENTIAL_VERSION:1}
+              native-tenant-two: ${NATIVE_TENANT_TWO_CREDENTIAL_VERSION:1}
+            # Deployment manifest supplies exact positive tenant IDs; there is no default tenant selection.
+            tenant-registration-ids: {}
+            renewal-skew: PT60S
+          rpc:
+            enabled: true
+            consumer:
+              enabled: false
+              bindings: {}
+            provider:
+              enabled: true
+              methods:
+                "[top.egon.cola.organization.facade.rpc.v1.UserService/CreateUser]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:user:create"]
+                "[top.egon.cola.organization.facade.rpc.v1.UserService/GetUser]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:user:read"]
+                "[top.egon.cola.organization.facade.rpc.v1.RoleService/AssignRole]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:role:assign"]
+                "[top.egon.cola.organization.facade.rpc.v1.PermissionService/GrantPermission]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:permission:grant"]
+                "[top.egon.cola.organization.facade.rpc.v1.PermissionService/GetPermissionTree]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:permission:read"]
+                "[top.egon.cola.organization.facade.rpc.v1.GradeService/CreateGrade]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:grade:create"]
+                "[top.egon.cola.organization.facade.rpc.v1.GradeService/GetGrade]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:grade:read"]
+                "[top.egon.cola.organization.facade.rpc.v1.SchoolClassService/CreateSchoolClass]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:school-class:create"]
+                "[top.egon.cola.organization.facade.rpc.v1.SchoolClassService/GetSchoolClass]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:school-class:read"]
+                "[top.egon.cola.organization.facade.rpc.v1.SchoolClassService/AssignUser]":
+                  required: true
+                  principal-kind: SERVICE
+                  scope-context: TENANT
+                  expected-resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+                  required-scopes: ["tianxuan-service:school-class:assign-user"]
+        jianshen:
+          enabled: true
+          register-filter: false
+          system-code: tianxuan-service
+          user-scope-policy:
+            enabled: true
+            permission-scopes:
+              "[tianxuan-service:user:create]": ["tianxuan-service:user:create"]
+              "[tianxuan-service:user:read]": ["tianxuan-service:user:read"]
+              "[tianxuan-service:role:assign]": ["tianxuan-service:role:assign"]
+              "[tianxuan-service:permission:grant]": ["tianxuan-service:permission:grant"]
+              "[tianxuan-service:permission:read]": ["tianxuan-service:permission:read"]
+              "[tianxuan-service:grade:create]": ["tianxuan-service:grade:create"]
+              "[tianxuan-service:grade:read]": ["tianxuan-service:grade:read"]
+              "[tianxuan-service:school-class:create]": ["tianxuan-service:school-class:create"]
+              "[tianxuan-service:school-class:read]": ["tianxuan-service:school-class:read"]
+              "[tianxuan-service:school-class:assign-user]": ["tianxuan-service:school-class:assign-user"]
+          authorization:
+            endpoint: ${TIANQUAN_JIANSHEN_AUTHORIZATION_ENDPOINT:}
+            cache-ttl: PT5M
+            maximum-jitter: PT30S
+            near-cache-ttl: PT5S
+            fetch-timeout: PT1S
+            service-token:
+              enabled: true
+              resource-uri: ${TIANQUAN_JIANSHEN_RESOURCE_URI:}
+              scopes: service:authorization:snapshot
+              renewal-skew: PT60S
+          runtime:
+            redis-enabled: true
+            redis-address: ${RBAC3_RUNTIME_REDIS_ADDRESS:}
+            database: ${RBAC3_RUNTIME_REDIS_DATABASE:0}
+            password-file: ${RBAC3_RUNTIME_REDIS_PASSWORD_FILE:}
+            timeout: PT2S
+mybatis-plus:
+  mapper-locations: classpath*:mybatis/mapper/**/*.xml,classpath*:mapper/outbox/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  rabbitmq:
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 5s
+
+server:
+  ssl:
+    enabled: false
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${TOMCAT_THREADS_MAX:200}
+      min-spare: ${TOMCAT_THREADS_MIN_SPARE:20}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:100}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    connection-timeout: ${TOMCAT_CONNECTION_TIMEOUT:20s}
+    keep-alive-timeout: ${TOMCAT_KEEP_ALIVE_TIMEOUT:20s}
+    max-keep-alive-requests: ${TOMCAT_MAX_KEEP_ALIVE_REQUESTS:100}
+    max-http-form-post-size: ${TOMCAT_MAX_HTTP_FORM_POST_SIZE:2MB}
+    max-swallow-size: ${TOMCAT_MAX_SWALLOW_SIZE:2MB}
+    processor-cache: ${TOMCAT_PROCESSOR_CACHE:200}
+    mbeanregistry:
+      enabled: ${TOMCAT_MBEAN_REGISTRY_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info,metrics,prometheus}
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: ${MANAGEMENT_HEALTH_SHOW_DETAILS:never}
+  health:
+    readinessstate:
+      enabled: true
+    livenessstate:
+      enabled: true
+
+logging:
+  file:
+    path: ${LOG_HOME:./logs}
+  group:
+    web-stack: org.springframework.web,org.springframework.http,org.apache.catalina,org.apache.coyote
+    persistence: org.mybatis,org.mybatis.spring,com.baomidou.mybatisplus,org.springframework.jdbc,org.hibernate.SQL
+    rpc: top.egon.cola.component.rpc,io.grpc
+    messaging: org.springframework.kafka,org.springframework.amqp
+  level:
+    root: info
+    web-stack: info
+    persistence: warn
+    rpc: info
+    messaging: info
+    top.egon: info
+  logback:
+    rollingpolicy:
+      max-file-size: ${LOG_MAX_FILE_SIZE:100MB}
+      max-history: ${LOG_MAX_HISTORY:30}
+      total-size-cap: ${LOG_TOTAL_SIZE_CAP:10GB}
+      clean-history-on-start: ${LOG_CLEAN_HISTORY_ON_START:false}
+
+app:
+  logging:
+    instance-name: ${INSTANCE_ID:${HOSTNAME:local}}
+    error-total-size-cap: ${LOG_ERROR_TOTAL_SIZE_CAP:2GB}
+    async:
+      queue-size: ${LOG_ASYNC_QUEUE_SIZE:8192}
+      discarding-threshold: ${LOG_ASYNC_DISCARDING_THRESHOLD:0}
+      never-block: ${LOG_ASYNC_NEVER_BLOCK:false}
+      max-flush-time: ${LOG_ASYNC_MAX_FLUSH_TIME:5000}
+
+
+tianxuan:
+  dtp:
+    redis:
+      enabled: ${TIANXUAN_DTP_REDIS_ENABLED:true}
+      host: ${TIANXUAN_DTP_REDIS_HOST:127.0.0.1}
+      port: ${TIANXUAN_DTP_REDIS_PORT:6379}
+      password: ${TIANXUAN_DTP_REDIS_PASSWORD:}
+      database: ${TIANXUAN_DTP_REDIS_DATABASE:0}
+      pool-size: ${TIANXUAN_DTP_REDIS_POOL_SIZE:16}
+      min-idle-size: ${TIANXUAN_DTP_REDIS_MIN_IDLE_SIZE:4}
+      idle-timeout: ${TIANXUAN_DTP_REDIS_IDLE_TIMEOUT:30000}
+      connect-timeout: ${TIANXUAN_DTP_REDIS_CONNECT_TIMEOUT:5000}
+      retry-attempts: ${TIANXUAN_DTP_REDIS_RETRY_ATTEMPTS:3}
+      retry-interval: ${TIANXUAN_DTP_REDIS_RETRY_INTERVAL:1000}
+      ping-interval: ${TIANXUAN_DTP_REDIS_PING_INTERVAL:60000}
+      keep-alive: ${TIANXUAN_DTP_REDIS_KEEP_ALIVE:true}
+    observability:
+      prometheus-enabled: ${TIANXUAN_PROMETHEUS_ENABLED:false}
+      prometheus-base-url: ${TIANXUAN_PROMETHEUS_URL:}
+      grafana-trace-url-template: ${TIANXUAN_GRAFANA_TRACE_URL_TEMPLATE:}
+      query-timeout: ${TIANXUAN_PROMETHEUS_QUERY_TIMEOUT:5s}
+      default-range: ${TIANXUAN_PROMETHEUS_DEFAULT_RANGE:1h}
+      default-step: ${TIANXUAN_PROMETHEUS_DEFAULT_STEP:30s}
