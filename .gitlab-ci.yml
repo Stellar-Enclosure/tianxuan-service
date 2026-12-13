@@ -10,5 +10,5 @@ variables:
   STELLAR_IMAGE: tianxuan-service
   STELLAR_MAVEN_MODULES: ":tianxuan-service-starter"
   STELLAR_JAR_PATH: tianxuan-service-starter/target/tianxuan-service-starter-0.0.1.jar
-  STELLAR_DOCKERFILE: deploy/container/Dockerfile
+  STELLAR_DOCKERFILE: Dockerfile
   STELLAR_GENERATE_WORKER_PROBE: "false"
