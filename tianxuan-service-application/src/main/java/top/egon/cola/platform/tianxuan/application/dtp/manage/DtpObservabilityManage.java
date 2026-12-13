@@ -7,6 +7,7 @@ import top.egon.cola.platform.tianxuan.application.dtp.pojo.query.DtpMetricsQuer
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpAuditRecord;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpExecutorSnapshot;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpMetricSeries;
+import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpOverviewReport;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpPublishOutcome;
 import top.egon.cola.platform.tianxuan.domain.dtp.service.DtpGovernanceDomainService;
 
@@ -15,6 +16,8 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface DtpObservabilityManage {
+
+    DtpOverviewReport getOverviewReport();
 
     Set<String> listApps();
 

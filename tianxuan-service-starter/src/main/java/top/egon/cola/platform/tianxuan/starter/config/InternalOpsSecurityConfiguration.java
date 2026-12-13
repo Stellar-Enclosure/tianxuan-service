@@ -1,11 +1,15 @@
 package top.egon.cola.platform.tianxuan.starter.config;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -13,19 +17,40 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 import top.egon.cola.platform.tianxuan.adapter.filter.OrganizationAuthContextFilter;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Fallback stateless security chain used only when Tianquan-Shoubing OAuth2 is explicitly disabled
- * for internal cluster-network operations.
+ * Stateless security chain used when Tianquan-Shoubing legacy OAuth2 resource filter is disabled,
+ * supporting direct Tianquan unified portal session verification and Control-tenant K8s RBAC gating.
  */
+@Slf4j
 @Configuration(value = "internalOpsSecurityConfiguration", proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "egon.cola.platform.tianquan.shoubing", name = "enabled", havingValue = "false")
@@ -33,17 +58,33 @@ public class InternalOpsSecurityConfiguration {
 
     @Bean("internalOpsSecurityFilterChain")
     @Order(Ordered.LOWEST_PRECEDENCE)
-    SecurityFilterChain internalOpsSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain internalOpsSecurityFilterChain(
+            HttpSecurity http,
+            @Qualifier("jacksonObjectMapper") ObjectMapper objectMapper,
+            @Value("${tianxuan.security.tianquan-session.enabled:false}") boolean tianquanSessionEnabled,
+            @Value("${tianxuan.security.tianquan-session.base-url:http://tianquan-service.ziwei-test.svc.cluster.local:18120}") String tianquanBaseUrl,
+            @Value("${tianxuan.security.tianquan-session.control-tenant-id:1}") long controlTenantId) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .logout(logout -> logout.disable())
                 .requestCache(cache -> cache.disable())
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                        .requestMatchers("/api/v1/tianxuan/**").permitAll()
-                        .anyRequest().denyAll());
+                .authorizeHttpRequests(authorize -> {
+                    authorize.requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll();
+                    if (tianquanSessionEnabled) {
+                        authorize.requestMatchers("/api/v1/tianxuan/**").authenticated();
+                    } else {
+                        authorize.requestMatchers("/api/v1/tianxuan/**").permitAll();
+                    }
+                    authorize.anyRequest().denyAll();
+                });
+        if (tianquanSessionEnabled) {
+            http.addFilterBefore(
+                    new TianquanSessionBearerFilter(tianquanBaseUrl, controlTenantId, objectMapper),
+                    AnonymousAuthenticationFilter.class
+            );
+        }
         return http.build();
     }
 
@@ -79,5 +120,205 @@ public class InternalOpsSecurityConfiguration {
         });
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
         return registration;
+    }
+
+    static final class TianquanSessionBearerFilter extends OncePerRequestFilter {
+
+        private static final long CACHE_TTL_MS = 5_000L;
+
+        private final String tianquanBaseUrl;
+        private final long controlTenantId;
+        private final ObjectMapper objectMapper;
+        private final HttpClient httpClient;
+        private final ConcurrentHashMap<String, CachedSessionActor> cache = new ConcurrentHashMap<>();
+
+        TianquanSessionBearerFilter(String tianquanBaseUrl, long controlTenantId, ObjectMapper objectMapper) {
+            this.tianquanBaseUrl = tianquanBaseUrl == null ? "" : tianquanBaseUrl.replaceAll("/+$", "");
+            this.controlTenantId = controlTenantId;
+            this.objectMapper = objectMapper;
+            this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        }
+
+        @Override
+        protected boolean shouldNotFilter(HttpServletRequest request) {
+            String path = request.getRequestURI();
+            return path == null || !path.startsWith("/api/v1/tianxuan/");
+        }
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest request,
+                                        HttpServletResponse response,
+                                        FilterChain filterChain) throws ServletException, IOException {
+            String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+            if (authHeader == null || !authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
+                writeJsonError(response, 401, "AUTHENTICATION_REQUIRED", "请先使用星垣统一身份登录工作台");
+                return;
+            }
+            String token = authHeader.substring(7).trim();
+            if (token.isEmpty()) {
+                writeJsonError(response, 401, "INVALID_TOKEN", "访问令牌不能为空");
+                return;
+            }
+            SessionActor actor;
+            try {
+                actor = resolveActor(token);
+            } catch (SessionVerificationFailure failure) {
+                writeJsonError(response, failure.httpStatus, failure.code, failure.getMessage());
+                return;
+            }
+
+            boolean canAccessTianxuan = actor.superAdmin() || actor.subscribedApps().contains("tianxuan");
+            if (!canAccessTianxuan) {
+                writeJsonError(response, 403, "TIANXUAN_ACCESS_DENIED", "当前账号未订阅或无权访问天璇运行治理工作台");
+                return;
+            }
+
+            String uri = request.getRequestURI();
+            if (uri != null && uri.startsWith("/api/v1/tianxuan/k8s/")) {
+                if (actor.tenantId() != controlTenantId || !actor.superAdmin()) {
+                    writeJsonError(response, 403, "K8S_CONTROL_ADMIN_REQUIRED",
+                            "Kubernetes 运行面板仅限平台治理中心 (control) 系统管理员或系统运维人员访问");
+                    return;
+                }
+            }
+
+            List<SimpleGrantedAuthority> authorities = List.of(
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:read"),
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:resize"),
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:virtual-limit"),
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:audit:read"),
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:k8s:read"),
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:k8s:ops")
+            );
+            UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(actor.username(), null, authorities);
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
+            String prevTenant = MDC.get("tenantId");
+            String prevUser = MDC.get("userId");
+            MDC.put("tenantId", Long.toString(actor.tenantId()));
+            MDC.put("userId", "user:" + actor.username());
+            try {
+                filterChain.doFilter(request, response);
+            } finally {
+                SecurityContextHolder.clearContext();
+                if (prevTenant != null) {
+                    MDC.put("tenantId", prevTenant);
+                } else {
+                    MDC.remove("tenantId");
+                }
+                if (prevUser != null) {
+                    MDC.put("userId", prevUser);
+                } else {
+                    MDC.remove("userId");
+                }
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private SessionActor resolveActor(String token) {
+            String key = sha256(token);
+            long now = System.currentTimeMillis();
+            CachedSessionActor cached = cache.get(key);
+            if (cached != null && cached.expiresAtMs > now) {
+                return cached.actor;
+            }
+            try {
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(tianquanBaseUrl + "/api/v1/tianquan/me/permissions"))
+                        .timeout(Duration.ofSeconds(3))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+                        .GET()
+                        .build();
+                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (resp.statusCode() == 401) {
+                    throw new SessionVerificationFailure(401, "SESSION_EXPIRED", "登录会话已失效，请重新登录");
+                }
+                if (resp.statusCode() == 403) {
+                    throw new SessionVerificationFailure(403, "AUTHORIZATION_DENIED", "天权权限校验未通过");
+                }
+                if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                    throw new SessionVerificationFailure(503, "TIANQUAN_UNAVAILABLE", "天权身份服务响应异常 HTTP " + resp.statusCode());
+                }
+                Map<String, Object> envelope = objectMapper.readValue(resp.body(), new TypeReference<>() {});
+                Object dataObj = envelope.get("data");
+                if (!(dataObj instanceof Map<?, ?> rawData)) {
+                    throw new SessionVerificationFailure(401, "INVALID_IDENTITY", "天权会话数据无效");
+                }
+                Map<String, Object> data = (Map<String, Object>) rawData;
+                long tenantId = data.get("tenantId") instanceof Number n ? n.longValue() : 0L;
+                if (tenantId <= 0) {
+                    throw new SessionVerificationFailure(401, "INVALID_TENANT", "未能解析当前租户身份");
+                }
+                boolean superAdmin = Boolean.TRUE.equals(data.get("superAdmin"));
+                String username = data.get("username") == null || String.valueOf(data.get("username")).isBlank()
+                        ? "user"
+                        : String.valueOf(data.get("username")).trim();
+                Set<String> apps = new LinkedHashSet<>();
+                if (data.get("subscribedApps") instanceof Collection<?> rawApps) {
+                    for (Object item : rawApps) {
+                        if (item != null && !String.valueOf(item).isBlank()) {
+                            apps.add(String.valueOf(item).trim());
+                        }
+                    }
+                }
+                SessionActor resolved = new SessionActor(tenantId, superAdmin, username, Set.copyOf(apps));
+                if (cache.size() > 512) {
+                    cache.clear();
+                }
+                cache.put(key, new CachedSessionActor(resolved, now + CACHE_TTL_MS));
+                return resolved;
+            } catch (SessionVerificationFailure ex) {
+                throw ex;
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new SessionVerificationFailure(503, "TIANQUAN_INTERRUPTED", "天权身份校验请求中断");
+            } catch (Exception ex) {
+                log.warn("校验天权会话失败 url={}: {}", tianquanBaseUrl, ex.getMessage());
+                throw new SessionVerificationFailure(503, "TIANQUAN_UNREACHABLE", "天权身份校验服务暂不可用");
+            }
+        }
+
+        private void writeJsonError(HttpServletResponse response, int status, String code, String message) throws IOException {
+            response.setStatus(status);
+            response.setHeader("Cache-Control", "no-store");
+            if (status == 401) {
+                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+            }
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            objectMapper.writeValue(response.getOutputStream(), Map.of(
+                    "success", false,
+                    "code", code,
+                    "message", message
+            ));
+        }
+
+        private static String sha256(String raw) {
+            try {
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                return Base64.getEncoder().encodeToString(md.digest(raw.getBytes(StandardCharsets.UTF_8)));
+            } catch (Exception ex) {
+                return String.valueOf(raw.hashCode());
+            }
+        }
+
+        private record SessionActor(long tenantId, boolean superAdmin, String username, Set<String> subscribedApps) {
+        }
+
+        private record CachedSessionActor(SessionActor actor, long expiresAtMs) {
+        }
+
+        private static final class SessionVerificationFailure extends RuntimeException {
+            private final int httpStatus;
+            private final String code;
+
+            SessionVerificationFailure(int httpStatus, String code, String message) {
+                super(message);
+                this.httpStatus = httpStatus;
+                this.code = code;
+            }
+        }
     }
 }

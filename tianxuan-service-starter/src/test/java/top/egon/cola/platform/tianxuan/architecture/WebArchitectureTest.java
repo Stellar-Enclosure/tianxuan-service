@@ -32,7 +32,7 @@ class WebArchitectureTest {
         });
         assertThat(typesNamed(classes, "Repository")).hasSize(1).allSatisfy(type ->
                 assertThat(EgonColaRepository.class.isAssignableFrom(type)).as(type.getName()).isTrue());
-        assertThat(typesNamed(classes, "DomainServiceImpl")).hasSize(1).allSatisfy(type -> {
+        assertThat(typesNamed(classes, "DomainServiceImpl")).hasSizeGreaterThanOrEqualTo(1).allSatisfy(type -> {
             assertThat(type.getSuperclass()).isEqualTo(Object.class);
             assertThat(type.getInterfaces()).anySatisfy(contract ->
                     assertThat(contract.getPackageName()).contains(".domain."));

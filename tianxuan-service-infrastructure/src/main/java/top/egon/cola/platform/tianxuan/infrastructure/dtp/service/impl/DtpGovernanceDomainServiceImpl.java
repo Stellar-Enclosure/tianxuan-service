@@ -18,6 +18,7 @@ import top.egon.cola.component.dtp.registry.model.DtpConfigChangeMessage;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpAuditRecord;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpExecutorSnapshot;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpMetricSeries;
+import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpOverviewReport;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpPublishOutcome;
 import top.egon.cola.platform.tianxuan.domain.dtp.service.DtpGovernanceDomainService;
 import top.egon.cola.platform.tianxuan.infrastructure.dtp.observability.PrometheusDtpMetricsClient;
@@ -50,6 +51,175 @@ public class DtpGovernanceDomainServiceImpl implements DtpGovernanceDomainServic
 
     @Qualifier("prometheusDtpMetricsClient")
     private final PrometheusDtpMetricsClient prometheusClient;
+
+    @Override
+    public DtpOverviewReport buildOverviewReport() {
+        Set<String> apps = listApps();
+        List<String> sortedApps = apps == null ? List.of() : apps.stream().sorted().toList();
+        int totalInstances = 0;
+        int totalExecutors = 0;
+        int platformExecutors = 0;
+        int virtualExecutors = 0;
+        int resizableExecutors = 0;
+        long totalActiveThreads = 0L;
+        long totalPoolSize = 0L;
+        long totalCoreThreads = 0L;
+        long totalMaxThreads = 0L;
+        long totalQueuedTasks = 0L;
+        long totalCompletedTasks = 0L;
+        long totalRejectedTasks = 0L;
+        long totalFailedTasks = 0L;
+
+        List<DtpOverviewReport.DtpAppReportItem> appSummaries = new ArrayList<>();
+        List<DtpOverviewReport.DtpHotExecutorItem> hotCandidates = new ArrayList<>();
+
+        for (String appName : sortedApps) {
+            Set<String> appInstances = listInstances(appName);
+            List<String> instanceList = appInstances == null ? List.of() : appInstances.stream().sorted().toList();
+            totalInstances += instanceList.size();
+
+            int appExecutorCount = 0;
+            int appVirtualCount = 0;
+            long appActive = 0L;
+            long appPool = 0L;
+            long appQueued = 0L;
+            long appCompleted = 0L;
+            long appRejected = 0L;
+            long appFailed = 0L;
+            int appMaxThreadPct = 0;
+            int appMaxQueuePct = 0;
+
+            for (String instanceId : instanceList) {
+                List<DtpExecutorSnapshot> snapshots = listExecutors(appName, instanceId);
+                for (DtpExecutorSnapshot s : snapshots) {
+                    totalExecutors++;
+                    appExecutorCount++;
+                    if (s.isVirtual()) {
+                        virtualExecutors++;
+                        appVirtualCount++;
+                    } else {
+                        platformExecutors++;
+                    }
+                    if (s.isResizable() || s.isVirtual()) {
+                        resizableExecutors++;
+                    }
+                    long active = s.isVirtual()
+                            ? safeLong(s.getRunningTasks())
+                            : safeLong(s.getActiveCount());
+                    long pool = safeLong(s.getPoolSize());
+                    long core = safeLong(s.getCorePoolSize());
+                    long maxCap = s.isVirtual()
+                            ? safeLong(s.getConcurrencyLimit())
+                            : safeLong(s.getMaximumPoolSize());
+                    long qSize = safeLong(s.getQueueSize());
+                    long qCap = s.getQueueCapacity() != null
+                            ? safeLong(s.getQueueCapacity())
+                            : (s.getRemainingCapacity() != null ? qSize + safeLong(s.getRemainingCapacity()) : 0L);
+                    long completed = safeLong(s.getCompletedTaskCount());
+                    long rejected = safeLong(s.getRejectedTasks());
+                    long failed = safeLong(s.getFailedTasks());
+
+                    int threadPct = maxCap > 0 ? (int) Math.min(100L, Math.round((active * 100.0) / maxCap)) : 0;
+                    int queuePct = (!s.isVirtual() && qCap > 0) ? (int) Math.min(100L, Math.round((qSize * 100.0) / qCap)) : 0;
+
+                    totalActiveThreads += active;
+                    totalPoolSize += pool;
+                    totalCoreThreads += core;
+                    totalMaxThreads += maxCap;
+                    totalQueuedTasks += qSize;
+                    totalCompletedTasks += completed;
+                    totalRejectedTasks += rejected;
+                    totalFailedTasks += failed;
+
+                    appActive += active;
+                    appPool += pool;
+                    appQueued += qSize;
+                    appCompleted += completed;
+                    appRejected += rejected;
+                    appFailed += failed;
+                    appMaxThreadPct = Math.max(appMaxThreadPct, threadPct);
+                    appMaxQueuePct = Math.max(appMaxQueuePct, queuePct);
+
+                    hotCandidates.add(DtpOverviewReport.DtpHotExecutorItem.builder()
+                            .appName(appName)
+                            .instanceId(instanceId)
+                            .executorName(s.getExecutorName())
+                            .executorKind(s.getExecutorKind())
+                            .virtual(s.isVirtual())
+                            .activeCount(active)
+                            .maxCapacity(maxCap)
+                            .threadUtilizationPercent(threadPct)
+                            .queueSize(qSize)
+                            .queueCapacity(qCap)
+                            .queueUtilizationPercent(queuePct)
+                            .rejectedTasks(rejected)
+                            .failedTasks(failed)
+                            .build());
+                }
+            }
+
+            appSummaries.add(DtpOverviewReport.DtpAppReportItem.builder()
+                    .appName(appName)
+                    .instanceCount(instanceList.size())
+                    .executorCount(appExecutorCount)
+                    .virtualExecutorCount(appVirtualCount)
+                    .activeThreads(appActive)
+                    .poolSize(appPool)
+                    .queuedTasks(appQueued)
+                    .completedTasks(appCompleted)
+                    .rejectedTasks(appRejected)
+                    .failedTasks(appFailed)
+                    .maxThreadUtilizationPercent(appMaxThreadPct)
+                    .maxQueueUtilizationPercent(appMaxQueuePct)
+                    .build());
+        }
+
+        hotCandidates.sort((a, b) -> {
+            int cmpRej = Long.compare(b.getRejectedTasks() + b.getFailedTasks(), a.getRejectedTasks() + a.getFailedTasks());
+            if (cmpRej != 0) {
+                return cmpRej;
+            }
+            int scoreA = Math.max(a.getThreadUtilizationPercent(), a.getQueueUtilizationPercent());
+            int scoreB = Math.max(b.getThreadUtilizationPercent(), b.getQueueUtilizationPercent());
+            int cmpScore = Integer.compare(scoreB, scoreA);
+            if (cmpScore != 0) {
+                return cmpScore;
+            }
+            return Long.compare(b.getActiveCount(), a.getActiveCount());
+        });
+
+        List<DtpAuditRecord> recentAudits = List.of();
+        try {
+            recentAudits = queryAuditRecords(null, null, null, null, 1, 10).records();
+        } catch (RuntimeException e) {
+            log.warn("加载近期 DTP 审计记录用于大盘摘要失败 cause={}", e.getClass().getSimpleName());
+        }
+
+        return DtpOverviewReport.builder()
+                .observedAt(Instant.now())
+                .totalApps(sortedApps.size())
+                .totalInstances(totalInstances)
+                .totalExecutors(totalExecutors)
+                .platformExecutors(platformExecutors)
+                .virtualExecutors(virtualExecutors)
+                .resizableExecutors(resizableExecutors)
+                .totalActiveThreads(totalActiveThreads)
+                .totalPoolSize(totalPoolSize)
+                .totalCoreThreads(totalCoreThreads)
+                .totalMaxThreads(totalMaxThreads)
+                .totalQueuedTasks(totalQueuedTasks)
+                .totalCompletedTasks(totalCompletedTasks)
+                .totalRejectedTasks(totalRejectedTasks)
+                .totalFailedTasks(totalFailedTasks)
+                .appSummaries(appSummaries)
+                .hotExecutors(hotCandidates.stream().limit(12).toList())
+                .recentAudits(recentAudits)
+                .build();
+    }
+
+    private static long safeLong(Number value) {
+        return value == null ? 0L : Math.max(0L, value.longValue());
+    }
 
     @Override
     public Set<String> listApps() {

@@ -32,6 +32,7 @@ import top.egon.cola.platform.tianxuan.application.dtp.pojo.query.DtpMetricsQuer
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpAuditRecord;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpExecutorSnapshot;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpMetricSeries;
+import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpOverviewReport;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpPublishOutcome;
 import top.egon.cola.platform.tianxuan.domain.dtp.service.DtpGovernanceDomainService;
 
@@ -49,6 +50,16 @@ public class TianxuanDtpController {
 
     @Qualifier("dtpObservabilityManage")
     private final DtpObservabilityManage manage;
+
+    @GetMapping("/overview")
+    @Operation(operationId = "tianxuanDtpOverviewV1", summary = "Get aggregated DTP overview report across all apps and executors", tags = "Tianxuan DTP")
+    @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
+    @PermissionResource(key = "tianxuan-service.api.dtp.overview.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.overview.read", oauthScopes = {"tianxuan-service:dtp:read"})
+    @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
+    @RBACAPIResource(code = "tianxuan-service.api.dtp.overview.read", permission = "tianxuan-service:dtp:read", name = "Get DTP Overview Report")
+    public DtpOverviewReport getOverview() {
+        return manage.getOverviewReport();
+    }
 
     @GetMapping("/apps")
     @Operation(operationId = "tianxuanDtpListAppsV1", summary = "List registered DTP applications", tags = "Tianxuan DTP")

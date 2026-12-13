@@ -3,6 +3,7 @@ package top.egon.cola.platform.tianxuan.domain.dtp.service;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpAuditRecord;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpExecutorSnapshot;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpMetricSeries;
+import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpOverviewReport;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpPublishOutcome;
 
 import java.util.List;
@@ -13,6 +14,8 @@ import java.util.Set;
  * Domain service contract for DTP live control plane, Prometheus observability, and PostgreSQL audit persistence.
  */
 public interface DtpGovernanceDomainService {
+
+    DtpOverviewReport buildOverviewReport();
 
     Set<String> listApps();
 
