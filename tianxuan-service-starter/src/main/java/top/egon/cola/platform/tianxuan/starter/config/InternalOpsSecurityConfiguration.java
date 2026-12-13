@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -28,6 +29,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import top.egon.cola.platform.tianquan.auth.starter.TianquanClientCredentialsClient;
+import top.egon.cola.platform.tianquan.auth.starter.TianquanJwtVerificationException;
+import top.egon.cola.platform.tianquan.auth.starter.TianquanJwtVerifier;
+import top.egon.cola.platform.tianquan.auth.starter.TianquanVerifiedJwtVO;
 import top.egon.cola.platform.tianxuan.adapter.filter.OrganizationAuthContextFilter;
 
 import java.io.IOException;
@@ -63,7 +68,8 @@ public class InternalOpsSecurityConfiguration {
             @Qualifier("jacksonObjectMapper") ObjectMapper objectMapper,
             @Value("${tianxuan.security.tianquan-session.enabled:false}") boolean tianquanSessionEnabled,
             @Value("${tianxuan.security.tianquan-session.base-url:http://tianquan-service.ziwei-test.svc.cluster.local:18120}") String tianquanBaseUrl,
-            @Value("${tianxuan.security.tianquan-session.control-tenant-id:1}") long controlTenantId) throws Exception {
+            @Value("${tianxuan.security.tianquan-session.control-tenant-id:1}") long controlTenantId,
+            ObjectProvider<TianquanJwtVerifier> tianquanJwtVerifiers) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
@@ -81,7 +87,7 @@ public class InternalOpsSecurityConfiguration {
                 });
         if (tianquanSessionEnabled) {
             http.addFilterBefore(
-                    new TianquanSessionBearerFilter(tianquanBaseUrl, controlTenantId, objectMapper),
+                    new TianquanSessionBearerFilter(tianquanBaseUrl, controlTenantId, objectMapper, tianquanJwtVerifiers.getIfAvailable()),
                     AnonymousAuthenticationFilter.class
             );
         }
@@ -129,13 +135,15 @@ public class InternalOpsSecurityConfiguration {
         private final String tianquanBaseUrl;
         private final long controlTenantId;
         private final ObjectMapper objectMapper;
+        private final TianquanJwtVerifier jwtVerifier;
         private final HttpClient httpClient;
         private final ConcurrentHashMap<String, CachedSessionActor> cache = new ConcurrentHashMap<>();
 
-        TianquanSessionBearerFilter(String tianquanBaseUrl, long controlTenantId, ObjectMapper objectMapper) {
+        TianquanSessionBearerFilter(String tianquanBaseUrl, long controlTenantId, ObjectMapper objectMapper, TianquanJwtVerifier jwtVerifier) {
             this.tianquanBaseUrl = tianquanBaseUrl == null ? "" : tianquanBaseUrl.replaceAll("/+$", "");
             this.controlTenantId = controlTenantId;
             this.objectMapper = objectMapper;
+            this.jwtVerifier = jwtVerifier;
             this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
         }
 
@@ -161,7 +169,7 @@ public class InternalOpsSecurityConfiguration {
             }
             SessionActor actor;
             try {
-                actor = resolveActor(token);
+                actor = resolveActor(token, request);
             } catch (SessionVerificationFailure failure) {
                 writeJsonError(response, failure.httpStatus, failure.code, failure.getMessage());
                 return;
@@ -216,7 +224,10 @@ public class InternalOpsSecurityConfiguration {
         }
 
         @SuppressWarnings("unchecked")
-        private SessionActor resolveActor(String token) {
+        private SessionActor resolveActor(String token, HttpServletRequest request) {
+            if (jwtVerifier != null && jwtVerifier.isTianquanJwt(token)) {
+                return verifyTianquanJwtLocally(token, request);
+            }
             String key = sha256(token);
             long now = System.currentTimeMillis();
             CachedSessionActor cached = cache.get(key);
@@ -278,6 +289,43 @@ public class InternalOpsSecurityConfiguration {
                 log.warn("校验天权会话失败 url={}: {}", tianquanBaseUrl, ex.getMessage());
                 throw new SessionVerificationFailure(503, "TIANQUAN_UNREACHABLE", "天权身份校验服务暂不可用");
             }
+        }
+
+        private SessionActor verifyTianquanJwtLocally(String token, HttpServletRequest request) {
+            final TianquanVerifiedJwtVO verified;
+            try {
+                verified = jwtVerifier.verifyAccessToken(token);
+            } catch (TianquanJwtVerificationException ex) {
+                throw new SessionVerificationFailure(401, "SESSION_EXPIRED", ex.getMessage());
+            }
+            if (verified.kind() == TianquanVerifiedJwtVO.TokenKind.USER_ACCESS) {
+                String headerTenantId = request.getHeader(TianquanClientCredentialsClient.HEADER_TENANT_ID);
+                if (headerTenantId != null && !headerTenantId.isBlank()
+                        && !headerTenantId.trim().equals(String.valueOf(verified.tenantId()))) {
+                    throw new SessionVerificationFailure(403, "TENANT_MISMATCH", "请求头租户与当前登录令牌租户不匹配");
+                }
+                return new SessionActor(
+                        verified.tenantId(),
+                        verified.superAdmin(),
+                        verified.username() == null || verified.username().isBlank() ? "user" : verified.username().trim(),
+                        Set.of("tianxuan")
+                );
+            }
+            if (verified.kind() == TianquanVerifiedJwtVO.TokenKind.SERVICE_ACCESS) {
+                if (!verified.audience().contains("tianxuan") && !verified.audience().contains("stellar-internal")) {
+                    throw new SessionVerificationFailure(403, "AUDIENCE_DENIED", "服务客户端令牌未获授访问天璇资源");
+                }
+                long tenantId = controlTenantId;
+                String headerTenantId = request.getHeader(TianquanClientCredentialsClient.HEADER_TENANT_ID);
+                if (headerTenantId != null && !headerTenantId.isBlank()) {
+                    try {
+                        tenantId = Long.parseLong(headerTenantId.trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                return new SessionActor(tenantId, true, "client:" + verified.clientId(), Set.of("tianxuan"));
+            }
+            throw new SessionVerificationFailure(401, "INVALID_TOKEN_TYPE", "不支持的天权令牌类型");
         }
 
         private void writeJsonError(HttpServletResponse response, int status, String code, String message) throws IOException {
