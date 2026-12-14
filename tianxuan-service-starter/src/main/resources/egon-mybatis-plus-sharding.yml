@@ -2,6 +2,8 @@ egon:
   cola:
     component:
       mybatis-plus:
+        tenant-id:
+          ignored-tables: [ddl_history]
         sharding:
           enabled: true
           mode: ${APP_DATASOURCE_MODE:SHARDING}
@@ -15,7 +17,26 @@ egon:
               jdbc-url: ${ORGANIZATION_SHARDING_MASTER_DATA_URL}
               username: ${ORGANIZATION_SHARDING_USERNAME}
               password: "${ORGANIZATION_SHARDING_PASSWORD:}"
+            - name: shard_0
+              logical-name: shard_0
+              role: PRIMARY
+              driver-class-name: ${ORGANIZATION_SHARDING_DRIVER_CLASS_NAME:org.postgresql.Driver}
+              jdbc-url: ${ORGANIZATION_SHARDING_SHARD_0_URL}
+              username: ${ORGANIZATION_SHARDING_USERNAME}
+              password: "${ORGANIZATION_SHARDING_PASSWORD:}"
+            - name: shard_1
+              logical-name: shard_1
+              role: PRIMARY
+              driver-class-name: ${ORGANIZATION_SHARDING_DRIVER_CLASS_NAME:org.postgresql.Driver}
+              jdbc-url: ${ORGANIZATION_SHARDING_SHARD_1_URL}
+              username: ${ORGANIZATION_SHARDING_USERNAME}
+              password: "${ORGANIZATION_SHARDING_PASSWORD:}"
           tables:
             tianxuan_dtp_audit_events:
+              type: STANDARD_TENANT_ID
+              sharding-column: tenant_id
+              shard-groups: [shard_0, shard_1]
+              tables-per-group: ${ORGANIZATION_SHARDING_TABLES_PER_GROUP:4}
+            ddl_history:
               type: SINGLE
               data-source: master_data

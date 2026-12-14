@@ -1,6 +1,5 @@
 package top.egon.cola.platform.tianxuan.infrastructure.dtp.repo;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -11,9 +10,12 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.annotation.Validated;
 import top.egon.cola.component.common.mybatis.autoconfigure.EgonColaMybatisPlusProperties;
+import top.egon.cola.component.common.mybatis.business.EgonColaTenantIdProvider;
 import top.egon.cola.component.common.mybatis.extension.EgonColaRepository;
 import top.egon.cola.platform.tianxuan.infrastructure.dtp.dao.DtpAuditEventDAO;
 import top.egon.cola.platform.tianxuan.infrastructure.dtp.po.DtpAuditEventPO;
+
+import java.util.List;
 
 @Validated
 @Repository("dtpAuditEventRepository")
@@ -33,20 +35,26 @@ public class DtpAuditEventRepository extends EgonColaRepository<DtpAuditEventDAO
                                            String operator,
                                            int page,
                                            int size) {
-        LambdaQueryWrapper<DtpAuditEventPO> wrapper = new LambdaQueryWrapper<>();
-        if (StringUtils.hasText(appName)) {
-            wrapper.eq(DtpAuditEventPO::getAppName, appName);
+        EgonColaTenantIdProvider.currentTenantId();
+        int maxPageSize = properties != null && properties.getPagination() != null
+                ? properties.getPagination().getMaxPageSize()
+                : 500;
+        int safePage = Math.max(1, page);
+        int safeSize = Math.min(Math.max(1, size), maxPageSize);
+        String normalizedApp = StringUtils.hasText(appName) ? appName.trim() : null;
+        String normalizedInstance = StringUtils.hasText(instanceId) ? instanceId.trim() : null;
+        String normalizedExecutor = StringUtils.hasText(executorName) ? executorName.trim() : null;
+        String normalizedOperator = StringUtils.hasText(operator) ? operator.trim() : null;
+
+        long total = baseMapper.countActivePage(normalizedApp, normalizedInstance, normalizedExecutor, normalizedOperator);
+        Page<DtpAuditEventPO> result = Page.of(safePage, safeSize, total);
+        if (total <= 0L) {
+            result.setRecords(List.of());
+            return result;
         }
-        if (StringUtils.hasText(instanceId)) {
-            wrapper.eq(DtpAuditEventPO::getInstanceId, instanceId);
-        }
-        if (StringUtils.hasText(executorName)) {
-            wrapper.eq(DtpAuditEventPO::getExecutorName, executorName);
-        }
-        if (StringUtils.hasText(operator)) {
-            wrapper.eq(DtpAuditEventPO::getOperator, operator);
-        }
-        wrapper.orderByDesc(DtpAuditEventPO::getOccurredAt, DtpAuditEventPO::getId);
-        return page(Page.of(page, size), wrapper);
+        long offset = (long) (safePage - 1) * safeSize;
+        result.setRecords(baseMapper.selectActivePage(
+                normalizedApp, normalizedInstance, normalizedExecutor, normalizedOperator, offset, safeSize));
+        return result;
     }
 }

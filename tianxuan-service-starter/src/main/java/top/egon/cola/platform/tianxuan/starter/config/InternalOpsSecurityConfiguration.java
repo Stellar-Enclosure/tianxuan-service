@@ -109,17 +109,25 @@ public class InternalOpsSecurityConfiguration {
             protected void doFilterInternal(HttpServletRequest request,
                                             HttpServletResponse response,
                                             FilterChain filterChain) throws ServletException, IOException {
-                boolean added = false;
+                boolean addedTenant = false;
+                boolean addedUser = false;
                 if (!StringUtils.hasText(MDC.get("tenantId"))) {
                     String header = request.getHeader("X-Tenant-Id");
                     MDC.put("tenantId", StringUtils.hasText(header) ? header.trim() : "1");
-                    added = true;
+                    addedTenant = true;
+                }
+                if (!StringUtils.hasText(MDC.get("userId"))) {
+                    MDC.put("userId", "system");
+                    addedUser = true;
                 }
                 try {
                     filterChain.doFilter(request, response);
                 } finally {
-                    if (added) {
+                    if (addedTenant) {
                         MDC.remove("tenantId");
+                    }
+                    if (addedUser) {
+                        MDC.remove("userId");
                     }
                 }
             }

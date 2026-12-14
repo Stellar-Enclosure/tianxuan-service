@@ -3,20 +3,21 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="top.egon.cola.platform.tianxuan.infrastructure.dtp.dao.DtpAuditEventDAO">
 
+    <sql id="activeColumns">
+        id, tenant_id, org_id, dept_id, event_id, trace_id, request_id, app_name, instance_id, executor_name,
+        executor_kind, operator, operation_type, payload_json, before_snapshot_json,
+        after_snapshot_json, subscriber_count, success, error_message, occurred_at,
+        create_user_id, create_time, update_user_id, update_time, deleted_at, version
+    </sql>
+
     <select id="selectActiveById" resultType="top.egon.cola.platform.tianxuan.infrastructure.dtp.po.DtpAuditEventPO">
-        SELECT id, tenant_id, event_id, trace_id, request_id, app_name, instance_id, executor_name,
-               executor_kind, operator, operation_type, payload_json, before_snapshot_json,
-               after_snapshot_json, subscriber_count, success, error_message, occurred_at,
-               created_at, updated_at, created_by, updated_by, deleted_at, version
+        SELECT <include refid="activeColumns"/>
         FROM tianxuan_dtp_audit_events
         WHERE id = #{id} AND deleted_at IS NULL
     </select>
 
     <select id="selectActiveByIds" resultType="top.egon.cola.platform.tianxuan.infrastructure.dtp.po.DtpAuditEventPO">
-        SELECT id, tenant_id, event_id, trace_id, request_id, app_name, instance_id, executor_name,
-               executor_kind, operator, operation_type, payload_json, before_snapshot_json,
-               after_snapshot_json, subscriber_count, success, error_message, occurred_at,
-               created_at, updated_at, created_by, updated_by, deleted_at, version
+        SELECT <include refid="activeColumns"/>
         FROM tianxuan_dtp_audit_events
         WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">
@@ -25,10 +26,54 @@
         AND deleted_at IS NULL
     </select>
 
+    <select id="countActivePage" resultType="long">
+        SELECT COUNT(1)
+        FROM tianxuan_dtp_audit_events
+        WHERE deleted_at IS NULL
+        <if test="appName != null and appName != ''">
+            AND app_name = #{appName}
+        </if>
+        <if test="instanceId != null and instanceId != ''">
+            AND instance_id = #{instanceId}
+        </if>
+        <if test="executorName != null and executorName != ''">
+            AND executor_name = #{executorName}
+        </if>
+        <if test="operator != null and operator != ''">
+            AND operator = #{operator}
+        </if>
+    </select>
+
+    <select id="selectActivePage" resultType="top.egon.cola.platform.tianxuan.infrastructure.dtp.po.DtpAuditEventPO">
+        SELECT <include refid="activeColumns"/>
+        FROM tianxuan_dtp_audit_events
+        WHERE deleted_at IS NULL
+        <if test="appName != null and appName != ''">
+            AND app_name = #{appName}
+        </if>
+        <if test="instanceId != null and instanceId != ''">
+            AND instance_id = #{instanceId}
+        </if>
+        <if test="executorName != null and executorName != ''">
+            AND executor_name = #{executorName}
+        </if>
+        <if test="operator != null and operator != ''">
+            AND operator = #{operator}
+        </if>
+        ORDER BY occurred_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
     <update id="deleteVersionedById">
         UPDATE tianxuan_dtp_audit_events
-        SET deleted_at = #{deletedAt}, version = version + 1, updated_at = CURRENT_TIMESTAMP
-        WHERE id = #{id} AND version = #{MP_OPTLOCK_VERSION_ORIGINAL} AND deleted_at IS NULL
+        SET deleted_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+            version = version + 1,
+            update_user_id = #{et.updateUserId},
+            update_time = #{et.updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{et.id}
+          AND tenant_id = #{et.tenantId}
+          AND version = #{MP_OPTLOCK_VERSION_ORIGINAL}
+          AND deleted_at IS NULL
     </update>
 
 </mapper>

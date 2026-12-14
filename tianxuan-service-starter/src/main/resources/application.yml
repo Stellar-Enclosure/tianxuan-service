@@ -199,30 +199,14 @@ egon:
               username: ${ORGANIZATION_SHARDING_USERNAME}
               password: "${ORGANIZATION_SHARDING_PASSWORD:}"
           tables:
-            users:
-              type: SINGLE
-              data-source: master_data
-            roles:
-              type: SINGLE
-              data-source: master_data
-            permissions:
-              type: SINGLE
-              data-source: master_data
-            user_roles:
-              type: SINGLE
-              data-source: master_data
-            role_permissions:
-              type: SINGLE
-              data-source: master_data
-            grades:
-              type: SINGLE
-              data-source: master_data
-            school_classes:
+            tianxuan_dtp_audit_events:
               type: STANDARD_TENANT_ID
               sharding-column: tenant_id
-            school_class_users:
-              type: STANDARD_TENANT_ID
-              sharding-column: tenant_id
+              shard-groups: [shard_0, shard_1]
+              tables-per-group: ${ORGANIZATION_SHARDING_TABLES_PER_GROUP:4}
+            ddl_history:
+              type: SINGLE
+              data-source: master_data
       rpc:
         enabled: ${RPC_ENABLED:true}
         transport: h2c
