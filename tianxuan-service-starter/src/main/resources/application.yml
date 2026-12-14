@@ -258,7 +258,23 @@ egon:
           baseline-valid-until: ${TIANSHU_CONFIG_BASELINE_VALID_UNTIL:}
       yuheng:
         openapi:
-          enabled: ${OPENAPI_GOVERNANCE_ENABLED:false}
+          enabled: ${YUHENG_OPENAPI_REPORTING_ENABLED:${OPENAPI_GOVERNANCE_ENABLED:false}}
+          published-groups:
+            - tianxuan
+          biz-code: ${TIANXUAN_RESOURCE_BIZ_CODE:xingyuan}
+          application-code: ${TIANXUAN_RESOURCE_APP_CODE:tianxuan-service}
+          application-name: ${TIANXUAN_APPLICATION_NAME:Tianxuan Service}
+          env: ${DEPLOYMENT_ENV:${APP_ENV:local}}
+          namespace: ${DEPLOYMENT_NAMESPACE:default}
+          resource-uri: ${TIANQUAN_SHOUBING_RESOURCE_URI:}
+          artifact-version: ${TIANXUAN_ARTIFACT_VERSION:0.0.1}
+          build-id: ${TIANXUAN_BUILD_ID:local}
+          reporting:
+            admin-base-url: ${YUHENG_ADMIN_BASE_URL:}
+            access-key: ${YUHENG_REPORT_ACCESS_KEY:}
+            secret-key: ${YUHENG_REPORT_SECRET_KEY:}
+            ca-cert-file: ${YUHENG_REPORT_CA_CERT_FILE:}
+            fail-fast: ${YUHENG_OPENAPI_REPORT_FAIL_FAST:false}
     platform:
       tianquan:
         shoubing:

@@ -2,6 +2,7 @@ package top.egon.cola.platform.tianxuan.adapter.k8s.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import top.egon.cola.component.yuheng.openapi.annotation.EgonApiCatalog;
+import top.egon.cola.component.yuheng.openapi.annotation.EgonGatewayPolicy;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.ResourceType;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.PermissionResource;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.RequiresPermissions;
@@ -38,6 +41,13 @@ import java.util.List;
  */
 @RestController("tianxuanK8sController")
 @RequestMapping("/api/v1/tianxuan/k8s")
+@Tag(name = "tianxuan")
+@EgonApiCatalog(
+        businessDomainCode = "xingyuan",
+        businessDomainName = "平台治理域",
+        entityDomainCode = "tianxuan",
+        entityDomainName = "天璇动态线程池与集群治理域",
+        interfaceGroupCode = "tianxuan")
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @SecurityRequirement(name = "nativeBearer")
 public class TianxuanK8sController {
@@ -47,6 +57,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/namespaces")
     @Operation(operationId = "tianxuanK8sListNamespacesV1", summary = "List managed Kubernetes namespaces", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.namespaces.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.namespaces.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -57,6 +68,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/overview")
     @Operation(operationId = "tianxuanK8sOverviewV1", summary = "Get Kubernetes runtime overview report", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.overview.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.overview.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -67,6 +79,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/workloads")
     @Operation(operationId = "tianxuanK8sListWorkloadsV1", summary = "List Kubernetes workloads", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.workloads.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.workloads.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -79,6 +92,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/workloads/{namespace}/{kind}/{name}")
     @Operation(operationId = "tianxuanK8sGetWorkloadDetailV1", summary = "Get Kubernetes workload detail", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.workload-detail.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.workload-detail.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -93,6 +107,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/services")
     @Operation(operationId = "tianxuanK8sListServicesV1", summary = "List Kubernetes Services and dynamic EndpointSlices", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.services.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.services.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -105,6 +120,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/pods")
     @Operation(operationId = "tianxuanK8sListPodsV1", summary = "List Kubernetes Pods and container health states", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.pods.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.pods.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -118,6 +134,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/pods/{namespace}/{podName}/logs")
     @Operation(operationId = "tianxuanK8sGetPodLogsV1", summary = "Fetch bounded Kubernetes Pod container logs", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.pod-logs.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.pod-logs.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -133,6 +150,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/events")
     @Operation(operationId = "tianxuanK8sListEventsV1", summary = "List Kubernetes namespace Events", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.events.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.events.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -147,6 +165,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/configmaps")
     @Operation(operationId = "tianxuanK8sListConfigMapsV1", summary = "List read-only Kubernetes ConfigMaps", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.configmaps.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.configmaps.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -158,6 +177,7 @@ public class TianxuanK8sController {
 
     @GetMapping("/configmaps/{namespace}/{name}")
     @Operation(operationId = "tianxuanK8sGetConfigMapV1", summary = "Get read-only Kubernetes ConfigMap data", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:read')")
     @PermissionResource(key = "tianxuan-service.api.k8s.configmap-detail.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.configmap-detail.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
@@ -171,6 +191,7 @@ public class TianxuanK8sController {
 
     @PostMapping("/workloads/{namespace}/{kind}/{name}/restart")
     @Operation(operationId = "tianxuanK8sRestartWorkloadV1", summary = "Trigger GitOps-safe rolling restart on Deployment or StatefulSet", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:ops')")
     @PermissionResource(key = "tianxuan-service.api.k8s.workloads.restart", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.workloads.restart", oauthScopes = {"tianxuan-service:k8s:ops"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:ops"})
@@ -183,6 +204,7 @@ public class TianxuanK8sController {
 
     @PostMapping("/cronjobs/{namespace}/{name}/trigger")
     @Operation(operationId = "tianxuanK8sTriggerCronJobV1", summary = "Manually create a one-shot Job from a Kubernetes CronJob", tags = "Tianxuan K8s")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:k8s:ops')")
     @PermissionResource(key = "tianxuan-service.api.k8s.cronjobs.trigger", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.cronjobs.trigger", oauthScopes = {"tianxuan-service:k8s:ops"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:ops"})

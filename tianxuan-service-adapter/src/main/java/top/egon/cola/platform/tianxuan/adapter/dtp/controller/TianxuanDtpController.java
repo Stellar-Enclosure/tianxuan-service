@@ -2,6 +2,7 @@ package top.egon.cola.platform.tianxuan.adapter.dtp.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import top.egon.cola.component.yuheng.openapi.annotation.EgonApiCatalog;
+import top.egon.cola.component.yuheng.openapi.annotation.EgonGatewayPolicy;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.ResourceType;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.PermissionResource;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.RequiresPermissions;
@@ -44,6 +47,13 @@ import java.util.Set;
  */
 @RestController("tianxuanDtpController")
 @RequestMapping("/api/v1/tianxuan/dtp")
+@Tag(name = "tianxuan")
+@EgonApiCatalog(
+        businessDomainCode = "xingyuan",
+        businessDomainName = "平台治理域",
+        entityDomainCode = "tianxuan",
+        entityDomainName = "天璇动态线程池与集群治理域",
+        interfaceGroupCode = "tianxuan")
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @SecurityRequirement(name = "nativeBearer")
 public class TianxuanDtpController {
@@ -53,6 +63,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/overview")
     @Operation(operationId = "tianxuanDtpOverviewV1", summary = "Get aggregated DTP overview report across all apps and executors", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.overview.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.overview.read", oauthScopes = {"tianxuan-service:dtp:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
@@ -63,6 +74,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/apps")
     @Operation(operationId = "tianxuanDtpListAppsV1", summary = "List registered DTP applications", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.apps.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.apps.read", oauthScopes = {"tianxuan-service:dtp:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
@@ -73,6 +85,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/apps/{appName}/instances")
     @Operation(operationId = "tianxuanDtpListInstancesV1", summary = "List registered instances for an application", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.instances.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.instances.read", oauthScopes = {"tianxuan-service:dtp:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
@@ -83,6 +96,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/apps/{appName}/instances/{instanceId}/executors")
     @Operation(operationId = "tianxuanDtpListExecutorsV1", summary = "List live executor snapshots for an instance", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.read", oauthScopes = {"tianxuan-service:dtp:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
@@ -93,6 +107,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/apps/{appName}/instances/{instanceId}/executors/{executorName}")
     @Operation(operationId = "tianxuanDtpGetExecutorV1", summary = "Get a single live executor snapshot", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.executor.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executor.read", oauthScopes = {"tianxuan-service:dtp:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
@@ -107,6 +122,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/apps/{appName}/executors/{executorName}/metrics")
     @Operation(operationId = "tianxuanDtpQueryMetricsV1", summary = "Query historical DTP metrics from Prometheus/Mimir", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.metrics.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.metrics.read", oauthScopes = {"tianxuan-service:dtp:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:read"})
@@ -127,6 +143,7 @@ public class TianxuanDtpController {
 
     @PostMapping("/apps/{appName}/instances/{instanceId}/executors/{executorName}/resize")
     @Operation(operationId = "tianxuanDtpResizeExecutorV1", summary = "Resize a single instance platform or Spring executor", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:resize')")
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.resize", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.resize", oauthScopes = {"tianxuan-service:dtp:resize"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:resize"})
@@ -140,6 +157,7 @@ public class TianxuanDtpController {
 
     @PostMapping("/apps/{appName}/executors/{executorName}/resize")
     @Operation(operationId = "tianxuanDtpBatchResizeExecutorV1", summary = "Resize an executor across all live instances of an application", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:resize')")
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.batch-resize", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.batch-resize", oauthScopes = {"tianxuan-service:dtp:resize"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:resize"})
@@ -152,6 +170,7 @@ public class TianxuanDtpController {
 
     @PostMapping("/apps/{appName}/instances/{instanceId}/executors/{executorName}/virtual-limit")
     @Operation(operationId = "tianxuanDtpVirtualLimitV1", summary = "Update bounded virtual thread executor concurrency limit", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:virtual-limit')")
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.virtual-limit", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.virtual-limit", oauthScopes = {"tianxuan-service:dtp:virtual-limit"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:virtual-limit"})
@@ -171,6 +190,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/audit-events")
     @Operation(operationId = "tianxuanDtpAuditEventsV1", summary = "Query durable PostgreSQL DTP audit events", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:audit:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.audit.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.audit.read", oauthScopes = {"tianxuan-service:dtp:audit:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:audit:read"})
@@ -194,6 +214,7 @@ public class TianxuanDtpController {
 
     @GetMapping("/redis-events")
     @Operation(operationId = "tianxuanDtpRedisEventsV1", summary = "Query short-term Redis DTP execution receipts by UTC date (yyyyMMdd)", tags = "Tianxuan DTP")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL)
     @PreAuthorize("hasAuthority('SCOPE_tianxuan-service:dtp:audit:read')")
     @PermissionResource(key = "tianxuan-service.api.dtp.redis-events.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.redis-events.read", oauthScopes = {"tianxuan-service:dtp:audit:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:audit:read"})

@@ -231,7 +231,7 @@ egon:
           baseline-valid-until: ${TIANSHU_CONFIG_BASELINE_VALID_UNTIL:}
       yuheng:
         openapi:
-          enabled: ${OPENAPI_GOVERNANCE_ENABLED:false}
+          enabled: ${YUHENG_OPENAPI_REPORTING_ENABLED:${OPENAPI_GOVERNANCE_ENABLED:false}}
     platform:
       tianquan:
         shoubing:
