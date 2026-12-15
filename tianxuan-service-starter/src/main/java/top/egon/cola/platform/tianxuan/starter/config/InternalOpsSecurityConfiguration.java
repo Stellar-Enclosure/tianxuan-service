@@ -197,6 +197,13 @@ public class InternalOpsSecurityConfiguration {
                     return;
                 }
             }
+            if (uri != null && (uri.startsWith("/api/v1/tianxuan/logs/") || "/api/v1/tianxuan/logs".equals(uri))) {
+                if (actor.tenantId() != controlTenantId || !actor.superAdmin()) {
+                    writeJsonError(response, 403, "LOGS_CONTROL_ADMIN_REQUIRED",
+                            "系统运行日志中心仅限平台治理中心 (control) 系统管理员或系统运维人员访问");
+                    return;
+                }
+            }
 
             List<SimpleGrantedAuthority> authorities = List.of(
                     new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:read"),
@@ -204,7 +211,8 @@ public class InternalOpsSecurityConfiguration {
                     new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:virtual-limit"),
                     new SimpleGrantedAuthority("SCOPE_tianxuan-service:dtp:audit:read"),
                     new SimpleGrantedAuthority("SCOPE_tianxuan-service:k8s:read"),
-                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:k8s:ops")
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:k8s:ops"),
+                    new SimpleGrantedAuthority("SCOPE_tianxuan-service:logs:read")
             );
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(actor.username(), null, authorities);

@@ -423,6 +423,9 @@ egon:
               "[tianxuan-service:school-class:create]": ["tianxuan-service:school-class:create"]
               "[tianxuan-service:school-class:read]": ["tianxuan-service:school-class:read"]
               "[tianxuan-service:school-class:assign-user]": ["tianxuan-service:school-class:assign-user"]
+              "[tianxuan-service:k8s:read]": ["tianxuan-service:k8s:read"]
+              "[tianxuan-service:k8s:ops]": ["tianxuan-service:k8s:ops"]
+              "[tianxuan-service:logs:read]": ["tianxuan-service:logs:read"]
           authorization:
             endpoint: ${TIANQUAN_JIANSHEN_AUTHORIZATION_ENDPOINT:}
             cache-ttl: PT5M
@@ -550,3 +553,12 @@ tianxuan:
       query-timeout: ${TIANXUAN_PROMETHEUS_QUERY_TIMEOUT:5s}
       default-range: ${TIANXUAN_PROMETHEUS_DEFAULT_RANGE:1h}
       default-step: ${TIANXUAN_PROMETHEUS_DEFAULT_STEP:30s}
+  logs:
+    loki-enabled: ${TIANXUAN_LOKI_ENABLED:true}
+    loki-base-url: ${TIANXUAN_LOKI_BASE_URL:http://loki.observability.svc.cluster.local:3100}
+    connect-timeout: ${TIANXUAN_LOKI_CONNECT_TIMEOUT:2s}
+    query-timeout: ${TIANXUAN_LOKI_QUERY_TIMEOUT:8s}
+    default-limit: ${TIANXUAN_LOKI_DEFAULT_LIMIT:200}
+    max-limit: ${TIANXUAN_LOKI_MAX_LIMIT:1000}
+    default-lookback-minutes: ${TIANXUAN_LOKI_DEFAULT_LOOKBACK_MINUTES:60}
+    max-lookback-minutes: ${TIANXUAN_LOKI_MAX_LOOKBACK_MINUTES:20160}
