@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import top.egon.cola.component.yuheng.openapi.annotation.EgonApiCatalog;
 import top.egon.cola.component.yuheng.openapi.annotation.EgonGatewayPolicy;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScope;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.ResourceType;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.PermissionResource;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.RequiresPermissions;
@@ -56,6 +57,7 @@ import java.util.Set;
         interfaceGroupCode = "tianxuan")
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @SecurityRequirement(name = "nativeBearer")
+@TianquanDataScope(menu = "tianxuan.page.dtp.executors", fallbackMenus = {"tianxuan.page.dashboard"})
 public class TianxuanDtpController {
 
     @Qualifier("dtpObservabilityManage")
@@ -148,6 +150,12 @@ public class TianxuanDtpController {
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.resize", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.resize", oauthScopes = {"tianxuan-service:dtp:resize"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:resize"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.executors.resize", permission = "tianxuan-service:dtp:resize", name = "Resize DTP Executor")
+    @TianquanDataScope(
+            menu = "tianxuan.page.dtp.executors",
+            fallbackMenus = {"tianxuan.page.dashboard"},
+            action = "tianxuan:dtp:tune",
+            mode = TianquanDataScope.Mode.WRITE
+    )
     public DtpPublishOutcome resizeExecutor(@PathVariable String appName,
                                             @PathVariable String instanceId,
                                             @PathVariable String executorName,
@@ -162,6 +170,12 @@ public class TianxuanDtpController {
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.batch-resize", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.batch-resize", oauthScopes = {"tianxuan-service:dtp:resize"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:resize"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.executors.batch-resize", permission = "tianxuan-service:dtp:resize", name = "Batch Resize DTP Executor")
+    @TianquanDataScope(
+            menu = "tianxuan.page.dtp.executors",
+            fallbackMenus = {"tianxuan.page.dashboard"},
+            action = "tianxuan:dtp:tune",
+            mode = TianquanDataScope.Mode.WRITE
+    )
     public DtpPublishOutcome batchResizeExecutor(@PathVariable String appName,
                                                  @PathVariable String executorName,
                                                  @Valid @RequestBody ResizeDtpExecutorDTO body) {
@@ -175,6 +189,12 @@ public class TianxuanDtpController {
     @PermissionResource(key = "tianxuan-service.api.dtp.executors.virtual-limit", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.executors.virtual-limit", oauthScopes = {"tianxuan-service:dtp:virtual-limit"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:virtual-limit"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.executors.virtual-limit", permission = "tianxuan-service:dtp:virtual-limit", name = "Update DTP Virtual Limit")
+    @TianquanDataScope(
+            menu = "tianxuan.page.dtp.executors",
+            fallbackMenus = {"tianxuan.page.dashboard"},
+            action = "tianxuan:dtp:tune",
+            mode = TianquanDataScope.Mode.WRITE
+    )
     public DtpPublishOutcome updateVirtualLimit(@PathVariable String appName,
                                                 @PathVariable String instanceId,
                                                 @PathVariable String executorName,
@@ -195,6 +215,7 @@ public class TianxuanDtpController {
     @PermissionResource(key = "tianxuan-service.api.dtp.audit.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.audit.read", oauthScopes = {"tianxuan-service:dtp:audit:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:audit:read"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.audit.read", permission = "tianxuan-service:dtp:audit:read", name = "Query DTP Audit Events")
+    @TianquanDataScope(menu = "tianxuan.page.dtp.audit")
     public DtpGovernanceDomainService.AuditPage queryAuditEvents(
             @RequestParam(required = false) String appName,
             @RequestParam(required = false) String instanceId,
@@ -219,6 +240,7 @@ public class TianxuanDtpController {
     @PermissionResource(key = "tianxuan-service.api.dtp.redis-events.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.dtp.redis-events.read", oauthScopes = {"tianxuan-service:dtp:audit:read"})
     @RequiresPermissions(codes = {"tianxuan-service:dtp:audit:read"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.redis-events.read", permission = "tianxuan-service:dtp:audit:read", name = "Query Redis DTP Events")
+    @TianquanDataScope(menu = "tianxuan.page.dtp.audit")
     public List<DtpAuditRecord> queryRedisEvents(@RequestParam String appName, @RequestParam String date) {
         return manage.queryRedisAuditEvents(appName, date);
     }

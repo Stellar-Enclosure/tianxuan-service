@@ -144,6 +144,9 @@ egon:
         tenant-id:
           mdc-key: tenantId
           ignored-tables: []
+        data-scope:
+          enabled: true
+          require-context: false
         audit:
           user-id-mdc-key: userId
         pagination:
@@ -562,3 +565,9 @@ tianxuan:
     max-limit: ${TIANXUAN_LOKI_MAX_LIMIT:1000}
     default-lookback-minutes: ${TIANXUAN_LOKI_DEFAULT_LOOKBACK_MINUTES:60}
     max-lookback-minutes: ${TIANXUAN_LOKI_MAX_LOOKBACK_MINUTES:20160}
+
+tianquan:
+  auth:
+    data-scope:
+      app-code: tianxuan
+      base-url: ${tianxuan.security.tianquan-session.base-url:http://tianquan-service.ziwei-test.svc.cluster.local:18120}

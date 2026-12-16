@@ -29,10 +29,14 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import top.egon.cola.platform.tianquan.auth.starter.TianquanAuthProperties;
 import top.egon.cola.platform.tianquan.auth.starter.TianquanClientCredentialsClient;
 import top.egon.cola.platform.tianquan.auth.starter.TianquanJwtVerificationException;
 import top.egon.cola.platform.tianquan.auth.starter.TianquanJwtVerifier;
 import top.egon.cola.platform.tianquan.auth.starter.TianquanVerifiedJwtVO;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScopeContext;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScopeProvider;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanMeDataScopeVO;
 import top.egon.cola.platform.tianxuan.adapter.filter.OrganizationAuthContextFilter;
 
 import java.io.IOException;
@@ -69,7 +73,15 @@ public class InternalOpsSecurityConfiguration {
             @Value("${tianxuan.security.tianquan-session.enabled:false}") boolean tianquanSessionEnabled,
             @Value("${tianxuan.security.tianquan-session.base-url:http://tianquan-service.ziwei-test.svc.cluster.local:18120}") String tianquanBaseUrl,
             @Value("${tianxuan.security.tianquan-session.control-tenant-id:1}") long controlTenantId,
-            ObjectProvider<TianquanJwtVerifier> tianquanJwtVerifiers) throws Exception {
+            ObjectProvider<TianquanJwtVerifier> tianquanJwtVerifiers,
+            ObjectProvider<TianquanDataScopeProvider> tianquanDataScopeProviders,
+            ObjectProvider<TianquanAuthProperties> tianquanAuthProperties) throws Exception {
+        TianquanAuthProperties authProps = tianquanAuthProperties.getIfAvailable();
+        if (authProps != null
+                && !StringUtils.hasText(authProps.getDataScope().getBaseUrl())
+                && StringUtils.hasText(tianquanBaseUrl)) {
+            authProps.getDataScope().setBaseUrl(tianquanBaseUrl.trim());
+        }
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
@@ -87,7 +99,13 @@ public class InternalOpsSecurityConfiguration {
                 });
         if (tianquanSessionEnabled) {
             http.addFilterBefore(
-                    new TianquanSessionBearerFilter(tianquanBaseUrl, controlTenantId, objectMapper, tianquanJwtVerifiers.getIfAvailable()),
+                    new TianquanSessionBearerFilter(
+                            tianquanBaseUrl,
+                            controlTenantId,
+                            objectMapper,
+                            tianquanJwtVerifiers.getIfAvailable(),
+                            tianquanDataScopeProviders,
+                            tianquanAuthProperties),
                     AnonymousAuthenticationFilter.class
             );
         }
@@ -139,19 +157,56 @@ public class InternalOpsSecurityConfiguration {
     static final class TianquanSessionBearerFilter extends OncePerRequestFilter {
 
         private static final long CACHE_TTL_MS = 5_000L;
+        private static final String DATA_SCOPE_APP_CODE = "tianxuan";
 
         private final String tianquanBaseUrl;
         private final long controlTenantId;
         private final ObjectMapper objectMapper;
         private final TianquanJwtVerifier jwtVerifier;
+        private final ObjectProvider<TianquanDataScopeProvider> dataScopeProviderObjectProvider;
+        private final TianquanDataScopeProvider directDataScopeProvider;
+        private final ObjectProvider<TianquanAuthProperties> authPropertiesObjectProvider;
         private final HttpClient httpClient;
         private final ConcurrentHashMap<String, CachedSessionActor> cache = new ConcurrentHashMap<>();
 
         TianquanSessionBearerFilter(String tianquanBaseUrl, long controlTenantId, ObjectMapper objectMapper, TianquanJwtVerifier jwtVerifier) {
+            this(tianquanBaseUrl, controlTenantId, objectMapper, jwtVerifier, null, null, null);
+        }
+
+        TianquanSessionBearerFilter(
+                String tianquanBaseUrl,
+                long controlTenantId,
+                ObjectMapper objectMapper,
+                TianquanJwtVerifier jwtVerifier,
+                ObjectProvider<TianquanDataScopeProvider> dataScopeProviderObjectProvider,
+                ObjectProvider<TianquanAuthProperties> authPropertiesObjectProvider) {
+            this(tianquanBaseUrl, controlTenantId, objectMapper, jwtVerifier, dataScopeProviderObjectProvider, null, authPropertiesObjectProvider);
+        }
+
+        TianquanSessionBearerFilter(
+                String tianquanBaseUrl,
+                long controlTenantId,
+                ObjectMapper objectMapper,
+                TianquanJwtVerifier jwtVerifier,
+                TianquanDataScopeProvider directDataScopeProvider) {
+            this(tianquanBaseUrl, controlTenantId, objectMapper, jwtVerifier, null, directDataScopeProvider, null);
+        }
+
+        private TianquanSessionBearerFilter(
+                String tianquanBaseUrl,
+                long controlTenantId,
+                ObjectMapper objectMapper,
+                TianquanJwtVerifier jwtVerifier,
+                ObjectProvider<TianquanDataScopeProvider> dataScopeProviderObjectProvider,
+                TianquanDataScopeProvider directDataScopeProvider,
+                ObjectProvider<TianquanAuthProperties> authPropertiesObjectProvider) {
             this.tianquanBaseUrl = tianquanBaseUrl == null ? "" : tianquanBaseUrl.replaceAll("/+$", "");
             this.controlTenantId = controlTenantId;
             this.objectMapper = objectMapper;
             this.jwtVerifier = jwtVerifier;
+            this.dataScopeProviderObjectProvider = dataScopeProviderObjectProvider;
+            this.directDataScopeProvider = directDataScopeProvider;
+            this.authPropertiesObjectProvider = authPropertiesObjectProvider;
             this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
         }
 
@@ -176,8 +231,10 @@ public class InternalOpsSecurityConfiguration {
                 return;
             }
             SessionActor actor;
+            TianquanMeDataScopeVO meDataScope;
             try {
                 actor = resolveActor(token, request);
+                meDataScope = resolveDataScope(token, actor);
             } catch (SessionVerificationFailure failure) {
                 writeJsonError(response, failure.httpStatus, failure.code, failure.getMessage());
                 return;
@@ -222,7 +279,8 @@ public class InternalOpsSecurityConfiguration {
             String prevUser = MDC.get("userId");
             MDC.put("tenantId", Long.toString(actor.tenantId()));
             MDC.put("userId", "user:" + actor.username());
-            try {
+            try (TianquanDataScopeContext.ScopeToken ignored =
+                         meDataScope != null ? TianquanDataScopeContext.openActor(meDataScope) : null) {
                 filterChain.doFilter(request, response);
             } finally {
                 SecurityContextHolder.clearContext();
@@ -290,7 +348,7 @@ public class InternalOpsSecurityConfiguration {
                         }
                     }
                 }
-                SessionActor resolved = new SessionActor(tenantId, superAdmin, username, Set.copyOf(apps));
+                SessionActor resolved = new SessionActor(tenantId, "", superAdmin, false, null, username, Set.copyOf(apps));
                 if (cache.size() > 512) {
                     cache.clear();
                 }
@@ -322,7 +380,10 @@ public class InternalOpsSecurityConfiguration {
                 }
                 return new SessionActor(
                         verified.tenantId(),
+                        verified.tenantCode() == null ? "" : verified.tenantCode(),
                         verified.superAdmin(),
+                        false,
+                        null,
                         verified.username() == null || verified.username().isBlank() ? "user" : verified.username().trim(),
                         Set.of("tianxuan")
                 );
@@ -339,9 +400,44 @@ public class InternalOpsSecurityConfiguration {
                     } catch (NumberFormatException ignored) {
                     }
                 }
-                return new SessionActor(tenantId, true, "client:" + verified.clientId(), Set.of("tianxuan"));
+                String tenantCode = request.getHeader(TianquanClientCredentialsClient.HEADER_TENANT_CODE);
+                return new SessionActor(
+                        tenantId,
+                        tenantCode == null ? "" : tenantCode.trim(),
+                        true,
+                        true,
+                        verified.clientId(),
+                        "client:" + verified.clientId(),
+                        Set.of("tianxuan")
+                );
             }
             throw new SessionVerificationFailure(401, "INVALID_TOKEN_TYPE", "不支持的天权令牌类型");
+        }
+
+        private TianquanMeDataScopeVO resolveDataScope(String token, SessionActor actor) {
+            if (actor.serviceAccount()) {
+                return TianquanMeDataScopeVO.serviceAll(actor.tenantId(), actor.tenantCode(), actor.clientId());
+            }
+            TianquanDataScopeProvider provider = directDataScopeProvider != null
+                    ? directDataScopeProvider
+                    : (dataScopeProviderObjectProvider != null ? dataScopeProviderObjectProvider.getIfAvailable() : null);
+            if (provider == null) {
+                return null;
+            }
+            try {
+                return provider.load(token, DATA_SCOPE_APP_CODE).orElse(null);
+            } catch (RuntimeException ex) {
+                TianquanAuthProperties props = authPropertiesObjectProvider != null
+                        ? authPropertiesObjectProvider.getIfAvailable()
+                        : null;
+                boolean failClosed = props == null || props.getDataScope().isFailClosed();
+                if (failClosed) {
+                    log.warn("加载天权 DataScope 快照失败 (failClosed=true): {}", ex.getMessage());
+                    throw new SessionVerificationFailure(403, "DATA_SCOPE_UNAVAILABLE", "无法获取天权数据权限快照");
+                }
+                log.warn("加载天权 DataScope 快照失败 (failClosed=false): {}", ex.getMessage());
+                return null;
+            }
         }
 
         private void writeJsonError(HttpServletResponse response, int status, String code, String message) throws IOException {
@@ -368,7 +464,14 @@ public class InternalOpsSecurityConfiguration {
             }
         }
 
-        private record SessionActor(long tenantId, boolean superAdmin, String username, Set<String> subscribedApps) {
+        private record SessionActor(
+                long tenantId,
+                String tenantCode,
+                boolean superAdmin,
+                boolean serviceAccount,
+                String clientId,
+                String username,
+                Set<String> subscribedApps) {
         }
 
         private record CachedSessionActor(SessionActor actor, long expiresAtMs) {

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import top.egon.cola.component.yuheng.openapi.annotation.EgonApiCatalog;
 import top.egon.cola.component.yuheng.openapi.annotation.EgonGatewayPolicy;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScope;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.ResourceType;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.PermissionResource;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.RequiresPermissions;
@@ -62,6 +63,16 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.namespaces.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.namespaces.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.namespaces.read", permission = "tianxuan-service:k8s:read", name = "List K8s Namespaces")
+    @TianquanDataScope(
+            menu = "tianxuan.page.dashboard",
+            fallbackMenus = {
+                    "tianxuan.page.k8s.workloads",
+                    "tianxuan.page.k8s.services",
+                    "tianxuan.page.k8s.pods",
+                    "tianxuan.page.k8s.events",
+                    "tianxuan.page.k8s.configmaps"
+            }
+    )
     public List<String> listNamespaces() {
         return manage.listNamespaces();
     }
@@ -73,6 +84,16 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.overview.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.overview.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.overview.read", permission = "tianxuan-service:k8s:read", name = "Get K8s Overview Report")
+    @TianquanDataScope(
+            menu = "tianxuan.page.dashboard",
+            fallbackMenus = {
+                    "tianxuan.page.k8s.workloads",
+                    "tianxuan.page.k8s.services",
+                    "tianxuan.page.k8s.pods",
+                    "tianxuan.page.k8s.events",
+                    "tianxuan.page.k8s.configmaps"
+            }
+    )
     public K8sOverviewReport getOverview(@RequestParam(required = false) String namespace) {
         return manage.getOverviewReport(namespace);
     }
@@ -84,6 +105,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.workloads.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.workloads.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.workloads.read", permission = "tianxuan-service:k8s:read", name = "List K8s Workloads")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.workloads")
     public List<K8sWorkloadSnapshot> listWorkloads(@RequestParam(required = false) String namespace,
                                                    @RequestParam(required = false) String kind,
                                                    @RequestParam(required = false) String keyword) {
@@ -97,6 +119,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.workload-detail.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.workload-detail.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.workload-detail.read", permission = "tianxuan-service:k8s:read", name = "Get K8s Workload Detail")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.workloads")
     public ResponseEntity<K8sWorkloadDetail> getWorkloadDetail(@PathVariable String namespace,
                                                                @PathVariable String kind,
                                                                @PathVariable String name) {
@@ -112,6 +135,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.services.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.services.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.services.read", permission = "tianxuan-service:k8s:read", name = "List K8s Services & Endpoints")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.services")
     public List<K8sServiceSnapshot> listServices(@RequestParam(required = false) String namespace,
                                                  @RequestParam(required = false) String appCode,
                                                  @RequestParam(required = false) String keyword) {
@@ -125,6 +149,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.pods.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.pods.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.pods.read", permission = "tianxuan-service:k8s:read", name = "List K8s Pods")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.pods")
     public List<K8sPodSnapshot> listPods(@RequestParam(required = false) String namespace,
                                          @RequestParam(required = false) String workload,
                                          @RequestParam(required = false) String status,
@@ -139,6 +164,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.pod-logs.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.pod-logs.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.pod-logs.read", permission = "tianxuan-service:k8s:read", name = "Get K8s Pod Logs")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.pods", action = "tianxuan:k8s:pod:logs")
     public K8sPodLogSnapshot getPodLogs(@PathVariable String namespace,
                                         @PathVariable String podName,
                                         @RequestParam(required = false) String container,
@@ -155,6 +181,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.events.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.events.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.events.read", permission = "tianxuan-service:k8s:read", name = "List K8s Events")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.events")
     public List<K8sEventSnapshot> listEvents(@RequestParam(required = false) String namespace,
                                              @RequestParam(required = false) String type,
                                              @RequestParam(required = false) String involvedKind,
@@ -170,6 +197,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.configmaps.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.configmaps.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.configmaps.read", permission = "tianxuan-service:k8s:read", name = "List K8s ConfigMaps")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.configmaps")
     public List<K8sConfigMapSnapshot> listConfigMaps(@RequestParam(required = false) String namespace,
                                                      @RequestParam(required = false) String keyword) {
         return manage.listConfigMaps(namespace, keyword);
@@ -182,6 +210,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.configmap-detail.read", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.configmap-detail.read", oauthScopes = {"tianxuan-service:k8s:read"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:read"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.configmap-detail.read", permission = "tianxuan-service:k8s:read", name = "Get K8s ConfigMap Detail")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.configmaps")
     public ResponseEntity<K8sConfigMapSnapshot> getConfigMap(@PathVariable String namespace,
                                                              @PathVariable String name) {
         return manage.getConfigMap(namespace, name)
@@ -196,6 +225,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.workloads.restart", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.workloads.restart", oauthScopes = {"tianxuan-service:k8s:ops"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:ops"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.workloads.restart", permission = "tianxuan-service:k8s:ops", name = "Rolling Restart K8s Workload")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.workloads", action = "tianxuan:k8s:workload:restart", mode = TianquanDataScope.Mode.WRITE)
     public K8sOperationOutcome restartWorkload(@PathVariable String namespace,
                                                @PathVariable String kind,
                                                @PathVariable String name) {
@@ -209,6 +239,7 @@ public class TianxuanK8sController {
     @PermissionResource(key = "tianxuan-service.api.k8s.cronjobs.trigger", type = ResourceType.API, labelPage = "tianxuan-service.permissions", labelKey = "api.k8s.cronjobs.trigger", oauthScopes = {"tianxuan-service:k8s:ops"})
     @RequiresPermissions(codes = {"tianxuan-service:k8s:ops"})
     @RBACAPIResource(code = "tianxuan-service.api.k8s.cronjobs.trigger", permission = "tianxuan-service:k8s:ops", name = "Trigger K8s CronJob")
+    @TianquanDataScope(menu = "tianxuan.page.k8s.workloads", action = "tianxuan:k8s:cronjob:trigger", mode = TianquanDataScope.Mode.WRITE)
     public K8sOperationOutcome triggerCronJob(@PathVariable String namespace,
                                               @PathVariable String name) {
         return manage.triggerCronJob(namespace, name, resolveOperator());

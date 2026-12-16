@@ -16,6 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScopeAccessDeniedException;
 import top.egon.cola.platform.tianquan.jianshen.starter.authorization.AuthorizationService.RuntimeUnavailableException;
 import top.egon.cola.platform.tianquan.jianshen.starter.authorization.DefaultAuthorizationService.AuthorizationDeniedException;
 import top.egon.cola.platform.tianquan.jianshen.starter.web.Rbac3AuthorizationExceptionHandler;
@@ -46,6 +47,17 @@ public class OrganizationGlobalExceptionHandler {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("code", "AUTHORIZATION_DENIED", "message", failure.getMessage()));
         }
         return confirmedDenial() ? securityErrors.denied(failure) : auditUnavailable();
+    }
+
+    @ExceptionHandler(TianquanDataScopeAccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleDataScopeDenied(TianquanDataScopeAccessDeniedException failure) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .header("Cache-Control", "no-store")
+                .body(Map.of(
+                        "success", false,
+                        "code", failure.getCode(),
+                        "message", failure.getMessage()
+                ));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

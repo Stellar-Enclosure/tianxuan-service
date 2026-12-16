@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import top.egon.cola.component.yuheng.openapi.annotation.EgonApiCatalog;
 import top.egon.cola.component.yuheng.openapi.annotation.EgonGatewayPolicy;
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScope;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.ResourceType;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.PermissionResource;
 import top.egon.cola.platform.tianquan.jianshen.contract.permission.annotation.RequiresPermissions;
@@ -47,6 +48,7 @@ import java.time.format.DateTimeParseException;
         interfaceGroupCode = "tianxuan")
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @SecurityRequirement(name = "nativeBearer")
+@TianquanDataScope(menu = "tianxuan.page.logs")
 public class TianxuanSystemLogController {
 
     @Qualifier("systemLogObservabilityManage")
