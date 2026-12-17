@@ -1,0 +1,203 @@
+# Kubernetes runtime profile for tianxuan-service.
+# Environment-specific endpoints and credentials are supplied via env vars / K8s Secrets.
+server:
+  port: ${SERVER_PORT:8080}
+  address: 0.0.0.0
+  shutdown: graceful
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9090}
+    address: 0.0.0.0
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://alloy-cluster.observability.svc.cluster.local:4318/v1/traces}
+
+spring:
+  application:
+    name: tianxuan-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${TIANXUAN_SINGLE_JDBC_URL:${SPRING_DATASOURCE_URL:jdbc:postgresql://pg-test-rw.data-test.svc.cluster.local:5432/tianxuan_single_test?sslmode=verify-full&sslrootcert=/etc/stellar/trust/ca.crt}}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:4}
+      minimum-idle: ${SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE:1}
+  data:
+    redis:
+      cluster:
+        nodes: ${TIANXUAN_REDIS_CLUSTER_NODES:redis-test-leader.data-test.svc.cluster.local:6379}
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${TIANXUAN_REDIS_SSL_ENABLED:true}
+  autoconfigure:
+    exclude:
+      - org.redisson.spring.starter.RedissonAutoConfigurationV4
+      - org.springframework.boot.amqp.autoconfigure.RabbitAutoConfiguration
+      - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration
+      - org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration
+
+organization:
+  integrations:
+    redis:
+      enabled: true
+    rabbit:
+      enabled: false
+
+egon:
+  cola:
+    component:
+      id:
+        enabled: true
+        machine-id: ${TIANXUAN_ID_MACHINE_ID:1}
+        redis:
+          enabled: false
+      cache:
+        enabled: false
+      mybatis-plus:
+        enabled: true
+        ddl:
+          enabled: false
+        tenant-id:
+          ignored-tables:
+            - egon_cola_outbox_message
+            - ddl_history
+        sharding:
+          enabled: true
+          mode: SHARDING
+          config-style: STRATEGY
+          transaction-default-type: LOCAL
+          data-sources:
+            - name: master_data
+              logical-name: master_data
+              role: PRIMARY
+              driver-class-name: org.postgresql.Driver
+              jdbc-url: ${TIANXUAN_SINGLE_JDBC_URL:${SPRING_DATASOURCE_URL:jdbc:postgresql://pg-test-rw.data-test.svc.cluster.local:5432/tianxuan_single_test?sslmode=verify-full&sslrootcert=/etc/stellar/trust/ca.crt}}
+              username: ${SPRING_DATASOURCE_USERNAME:}
+              password: ${SPRING_DATASOURCE_PASSWORD:}
+            - name: shard_0
+              logical-name: shard_0
+              role: PRIMARY
+              driver-class-name: org.postgresql.Driver
+              jdbc-url: ${TIANXUAN_SHARD_0_JDBC_URL:jdbc:postgresql://pg-test-rw.data-test.svc.cluster.local:5432/tianxuan_shard_0_test?sslmode=verify-full&sslrootcert=/etc/stellar/trust/ca.crt}
+              username: ${SPRING_DATASOURCE_USERNAME:}
+              password: ${SPRING_DATASOURCE_PASSWORD:}
+            - name: shard_1
+              logical-name: shard_1
+              role: PRIMARY
+              driver-class-name: org.postgresql.Driver
+              jdbc-url: ${TIANXUAN_SHARD_1_JDBC_URL:jdbc:postgresql://pg-test-rw.data-test.svc.cluster.local:5432/tianxuan_shard_1_test?sslmode=verify-full&sslrootcert=/etc/stellar/trust/ca.crt}
+              username: ${SPRING_DATASOURCE_USERNAME:}
+              password: ${SPRING_DATASOURCE_PASSWORD:}
+          tables:
+            tianxuan_dtp_audit_events:
+              type: STANDARD_TENANT_ID
+              shard-groups: [shard_0, shard_1]
+              tables-per-group: ${TIANXUAN_SHARDING_TABLES_PER_GROUP:4}
+            egon_cola_outbox_message:
+              type: STANDARD_TENANT_ID
+              shard-groups: [shard_0, shard_1]
+              tables-per-group: ${TIANXUAN_SHARDING_TABLES_PER_GROUP:4}
+              table-columns: [tenant_id, shard_slot]
+              schema: egon_outbox
+            egon_cola_outbox_queue_member:
+              type: SINGLE
+              data-source: master_data
+              schema: egon_outbox
+            egon_cola_outbox_queue_lease:
+              type: SINGLE
+              data-source: master_data
+              schema: egon_outbox
+            ddl_history:
+              type: SINGLE
+              data-source: master_data
+              schema: public
+      transactional-outbox:
+        enabled: false
+        require-active-transaction: false
+        rabbitmq:
+          enabled: false
+      rpc:
+        enabled: false
+        provider:
+          enabled: false
+        consumer:
+          enabled: false
+      tianshu:
+        enabled: false
+        delivery:
+          enabled: false
+    platform:
+      tianquan:
+        shoubing:
+          enabled: false
+        jianshen:
+          enabled: false
+
+tianquan:
+  auth:
+    redis:
+      enabled: ${TIANQUAN_AUTH_REDIS_ENABLED:true}
+      key-prefix: ${TIANQUAN_AUTH_REDIS_KEY_PREFIX:stellar:tq:sess}
+      username: ${TIANQUAN_AUTH_REDIS_USERNAME:}
+      password: ${TIANQUAN_AUTH_REDIS_PASSWORD:}
+
+tianxuan:
+  security:
+    tianquan-session:
+      enabled: ${TIANXUAN_TIANQUAN_SESSION_ENABLED:true}
+      base-url: ${TIANXUAN_TIANQUAN_SESSION_BASE_URL:http://tianquan-service.ziwei-test.svc.cluster.local:18120}
+      control-tenant-id: ${TIANXUAN_TIANQUAN_CONTROL_TENANT_ID:1}
+      app-code: ${TIANXUAN_TIANQUAN_APP_CODE:tianxuan}
+  k8s:
+    enabled: ${TIANXUAN_K8S_ENABLED:true}
+    cluster-id: ${TIANXUAN_K8S_CLUSTER_ID:pveprod}
+    api-server: ${TIANXUAN_K8S_API_SERVER:https://kubernetes.default.svc}
+    ca-file: ${TIANXUAN_K8S_CA_FILE:/var/run/stellar/kube/ca.crt}
+    token-file: ${TIANXUAN_K8S_TOKEN_FILE:/var/run/stellar/kube/token}
+    managed-namespaces:
+      - ziwei-test
+      - data-test
+    timeout: ${TIANXUAN_K8S_TIMEOUT:5s}
+    cache-ttl: ${TIANXUAN_K8S_CACHE_TTL:3s}
+    max-response-bytes: ${TIANXUAN_K8S_MAX_RESPONSE_BYTES:4194304}
+    max-log-bytes: ${TIANXUAN_K8S_MAX_LOG_BYTES:524288}
+    max-tail-lines: ${TIANXUAN_K8S_MAX_TAIL_LINES:2000}
+  dtp:
+    redis:
+      enabled: ${TIANXUAN_DTP_REDIS_ENABLED:true}
+      ssl: ${TIANXUAN_DTP_REDIS_SSL:true}
+      cluster: ${TIANXUAN_DTP_REDIS_CLUSTER:true}
+      host: ${TIANXUAN_DTP_REDIS_HOST:redis-test-leader.data-test.svc.cluster.local}
+      port: ${TIANXUAN_DTP_REDIS_PORT:6379}
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
+    observability:
+      prometheus-enabled: ${TIANXUAN_PROMETHEUS_ENABLED:true}
+      prometheus-base-url: ${TIANXUAN_PROMETHEUS_BASE_URL:http://prometheus.observability.svc.cluster.local:9090}
+      grafana-trace-url-template: ${TIANXUAN_GRAFANA_TRACE_URL_TEMPLATE:https://grafana.k8s.internal.egon.top/explore?left=%5B%22now-1h%22,%22now%22,%22Tempo%22,%7B%22query%22:%22{traceId}%22%7D%5D}
+      query-timeout: ${TIANXUAN_PROMETHEUS_QUERY_TIMEOUT:5s}
+      default-range: ${TIANXUAN_PROMETHEUS_DEFAULT_RANGE:1h}
+      default-step: ${TIANXUAN_PROMETHEUS_DEFAULT_STEP:30s}
+  logs:
+    loki-enabled: ${TIANXUAN_LOKI_ENABLED:true}
+    loki-base-url: ${TIANXUAN_LOKI_BASE_URL:http://loki.observability.svc.cluster.local:3100}
+    connect-timeout: ${TIANXUAN_LOKI_CONNECT_TIMEOUT:2s}
+    query-timeout: ${TIANXUAN_LOKI_QUERY_TIMEOUT:8s}
+    default-limit: ${TIANXUAN_LOKI_DEFAULT_LIMIT:200}
+    max-limit: ${TIANXUAN_LOKI_MAX_LIMIT:1000}
+    default-lookback-minutes: ${TIANXUAN_LOKI_DEFAULT_LOOKBACK_MINUTES:60}
+    max-lookback-minutes: ${TIANXUAN_LOKI_MAX_LOOKBACK_MINUTES:20160}
