@@ -15,6 +15,11 @@
       "version": "20261214_001",
       "path": "db/egon-mp/V20261214_001__shard_tianxuan_dtp_audit_events.sql",
       "sha256": "40036d82ef9029a7a31bf336a03e4e330880adc58b021a6e31aafd1c893f5c7d"
+    },
+    {
+      "version": "20261220_001",
+      "path": "db/egon-mp/V20261220_001__init_agent_observation_events.sql",
+      "sha256": "cb5d63936c0cb4c5e23925642827d6d6814bdd5f67975b026821e5f5d5f5f10f"
     }
   ]
 }

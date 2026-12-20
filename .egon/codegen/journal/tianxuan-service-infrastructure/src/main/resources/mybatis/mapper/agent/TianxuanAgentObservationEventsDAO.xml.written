@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="top.egon.cola.platform.tianxuan.infrastructure.agent.dao.TianxuanAgentObservationEventsDAO">
+    <resultMap id="TianxuanAgentObservationEventsPOResultMap" type="top.egon.cola.platform.tianxuan.infrastructure.agent.po.TianxuanAgentObservationEventsPO">
+        <id column="id" property="id"/>
+        <result column="event_id" property="eventId"/>
+        <result column="schema_version" property="schemaVersion"/>
+        <result column="user_id" property="userId"/>
+        <result column="session_id" property="sessionId"/>
+        <result column="turn_id" property="turnId"/>
+        <result column="run_id" property="runId"/>
+        <result column="parent_run_id" property="parentRunId"/>
+        <result column="root_run_id" property="rootRunId"/>
+        <result column="trace_id" property="traceId"/>
+        <result column="sequence" property="sequence"/>
+        <result column="occurred_at" property="occurredAt"/>
+        <result column="agent_key" property="agentKey"/>
+        <result column="agent_version" property="agentVersion"/>
+        <result column="source" property="source"/>
+        <result column="kind" property="kind"/>
+        <result column="phase" property="phase"/>
+        <result column="name" property="name"/>
+        <result column="status" property="status"/>
+        <result column="call_id" property="callId"/>
+        <result column="parent_call_id" property="parentCallId"/>
+        <result column="model" property="model"/>
+        <result column="duration_ms" property="durationMs"/>
+        <result column="input_tokens" property="inputTokens"/>
+        <result column="output_tokens" property="outputTokens"/>
+        <result column="total_tokens" property="totalTokens"/>
+        <result column="cost_usd" property="costUsd"/>
+        <result column="error_code" property="errorCode"/>
+        <result column="content" property="content"/>
+        <result column="digest" property="digest"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="org_id" property="orgId"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="create_user_id" property="createUserId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_user_id" property="updateUserId"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted_at" property="deletedAt"/>
+        <result column="version" property="version"/>
+    </resultMap>
+    <sql id="columns">id, tenant_id, org_id, dept_id, create_user_id, create_time, update_user_id, update_time, deleted_at, version, event_id, schema_version, user_id, session_id, turn_id, run_id, parent_run_id, root_run_id, trace_id, sequence, occurred_at, agent_key, agent_version, source, kind, phase, name, status, call_id, parent_call_id, model, duration_ms, input_tokens, output_tokens, total_tokens, cost_usd, error_code, content, digest</sql>
+    <select id="selectActiveById" resultMap="TianxuanAgentObservationEventsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_observation_events WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+    <select id="selectActiveByIds" resultMap="TianxuanAgentObservationEventsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_observation_events WHERE deleted_at IS NULL
+        <choose>
+            <when test="ids != null and ids.size() &gt; 0">
+                AND id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+    <update id="deleteVersionedById">
+        UPDATE tianxuan_agent_observation_events
+        SET deleted_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+            update_user_id = #{et.updateUserId},
+            update_time = #{et.updateTime},
+            version = version + 1
+        WHERE id = #{et.id} AND deleted_at IS NULL AND version = #{MP_OPTLOCK_VERSION_ORIGINAL}
+    </update>
+</mapper>

@@ -54,6 +54,9 @@ egon:
               username: "${ORGANIZATION_SHARDING_REPLICA_USERNAME:${ORGANIZATION_SHARDING_USERNAME}}"
               password: "${ORGANIZATION_SHARDING_REPLICA_PASSWORD:${ORGANIZATION_SHARDING_PASSWORD:}}"
           tables:
+            tianxuan_agent_observation_events:
+              type: SINGLE
+              data-source: master_data
             tianxuan_dtp_audit_events:
               shard-groups: [shard_0, shard_1]
               tables-per-group: ${ORGANIZATION_SHARDING_TABLES_PER_GROUP:4}

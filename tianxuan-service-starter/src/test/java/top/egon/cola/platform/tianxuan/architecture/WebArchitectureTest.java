@@ -21,16 +21,16 @@ class WebArchitectureTest {
     @Test
     void usesCommonPersistenceContractsInInfrastructure() throws Exception {
         List<Class<?>> classes = infrastructureClasses();
-        assertThat(typesNamed(classes, "PO")).hasSize(1).allSatisfy(type -> {
+        assertThat(typesNamed(classes, "PO")).hasSize(2).allSatisfy(type -> {
             assertThat(EgonModel.class.isAssignableFrom(type)).as(type.getName()).isTrue();
             assertThat(type.getPackageName()).endsWith(".po");
             assertThat(type.getAnnotation(TableName.class)).isNotNull();
         });
-        assertThat(typesNamed(classes, "DAO")).hasSize(1).allSatisfy(type -> {
+        assertThat(typesNamed(classes, "DAO")).hasSize(2).allSatisfy(type -> {
             assertThat(EgonColaMapper.class.isAssignableFrom(type)).as(type.getName()).isTrue();
             assertThat(type.getPackageName()).endsWith(".dao");
         });
-        assertThat(typesNamed(classes, "Repository")).hasSize(1).allSatisfy(type ->
+        assertThat(typesNamed(classes, "Repository")).hasSize(2).allSatisfy(type ->
                 assertThat(EgonColaRepository.class.isAssignableFrom(type)).as(type.getName()).isTrue());
         assertThat(typesNamed(classes, "DomainServiceImpl")).hasSizeGreaterThanOrEqualTo(1).allSatisfy(type -> {
             assertThat(type.getSuperclass()).isEqualTo(Object.class);

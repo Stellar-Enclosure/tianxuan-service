@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="top.egon.cola.platform.tianxuan.infrastructure.agent.dao.TianxuanAgentObservationEventsDAO">
+    <resultMap id="TianxuanAgentObservationEventsPOResultMap" type="top.egon.cola.platform.tianxuan.infrastructure.agent.po.TianxuanAgentObservationEventsPO">
+        <id column="id" property="id"/>
+        <result column="event_id" property="eventId"/>
+        <result column="schema_version" property="schemaVersion"/>
+        <result column="user_id" property="userId"/>
+        <result column="session_id" property="sessionId"/>
+        <result column="turn_id" property="turnId"/>
+        <result column="run_id" property="runId"/>
+        <result column="parent_run_id" property="parentRunId"/>
+        <result column="root_run_id" property="rootRunId"/>
+        <result column="trace_id" property="traceId"/>
+        <result column="sequence" property="sequence"/>
+        <result column="occurred_at" property="occurredAt"/>
+        <result column="agent_key" property="agentKey"/>
+        <result column="agent_version" property="agentVersion"/>
+        <result column="source" property="source"/>
+        <result column="kind" property="kind"/>
+        <result column="phase" property="phase"/>
+        <result column="name" property="name"/>
+        <result column="status" property="status"/>
+        <result column="call_id" property="callId"/>
+        <result column="parent_call_id" property="parentCallId"/>
+        <result column="model" property="model"/>
+        <result column="duration_ms" property="durationMs"/>
+        <result column="input_tokens" property="inputTokens"/>
+        <result column="output_tokens" property="outputTokens"/>
+        <result column="total_tokens" property="totalTokens"/>
+        <result column="cost_usd" property="costUsd"/>
+        <result column="error_code" property="errorCode"/>
+        <result column="content" property="content"/>
+        <result column="digest" property="digest"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="org_id" property="orgId"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="create_user_id" property="createUserId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_user_id" property="updateUserId"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted_at" property="deletedAt"/>
+        <result column="version" property="version"/>
+    </resultMap>
+    <sql id="columns">id, tenant_id, org_id, dept_id, create_user_id, create_time, update_user_id, update_time, deleted_at, version, event_id, schema_version, user_id, session_id, turn_id, run_id, parent_run_id, root_run_id, trace_id, sequence, occurred_at, agent_key, agent_version, source, kind, phase, name, status, call_id, parent_call_id, model, duration_ms, input_tokens, output_tokens, total_tokens, cost_usd, error_code, content, digest</sql>
+    <select id="selectActiveById" resultMap="TianxuanAgentObservationEventsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_observation_events WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+    <select id="selectActiveByIds" resultMap="TianxuanAgentObservationEventsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_observation_events WHERE deleted_at IS NULL
+        <choose>
+            <when test="ids != null and ids.size() &gt; 0">
+                AND id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+    <update id="deleteVersionedById">
+        UPDATE tianxuan_agent_observation_events
+        SET deleted_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+            update_user_id = #{et.updateUserId},
+            update_time = #{et.updateTime},
+            version = version + 1
+        WHERE id = #{et.id} AND deleted_at IS NULL AND version = #{MP_OPTLOCK_VERSION_ORIGINAL}
+    </update>
+    <sql id="ownerPredicate">
+        <choose><when test="scope.all()">1 = 1</when><otherwise>
+            (1 = 0
+            <if test="!scope.userIds().isEmpty()">OR e.user_id IN <foreach collection="scope.userIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="!scope.orgIds().isEmpty()">OR e.org_id IN <foreach collection="scope.orgIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="!scope.deptIds().isEmpty()">OR e.dept_id IN <foreach collection="scope.deptIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>)
+        </otherwise></choose>
+    </sql>
+    <sql id="groupOwnerPredicate">
+        <choose><when test="scope.all()">1 = 1</when><otherwise>
+            (1 = 0
+            <if test="!scope.userIds().isEmpty()">OR g.user_id IN <foreach collection="scope.userIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="!scope.orgIds().isEmpty()">OR g.org_id IN <foreach collection="scope.orgIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="!scope.deptIds().isEmpty()">OR g.dept_id IN <foreach collection="scope.deptIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>)
+        </otherwise></choose>
+    </sql>
+    <sql id="contentPredicate">
+        <choose><when test="contentScope.all()">1 = 1</when><otherwise>
+            (1 = 0
+            <if test="!contentScope.userIds().isEmpty()">OR e.user_id IN <foreach collection="contentScope.userIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="!contentScope.orgIds().isEmpty()">OR e.org_id IN <foreach collection="contentScope.orgIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>
+            <if test="!contentScope.deptIds().isEmpty()">OR e.dept_id IN <foreach collection="contentScope.deptIds()" item="v" open="(" separator="," close=")">#{v}</foreach></if>)
+        </otherwise></choose>
+    </sql>
+    <select id="findEventDigest" resultType="java.lang.String">
+        SELECT digest FROM tianxuan_agent_observation_events WHERE tenant_id = #{tenantId} AND event_id = #{eventId}
+    </select>
+    <sql id="visibleEvents">
+        FROM tianxuan_agent_observation_events e
+        WHERE e.tenant_id = #{tenantId} AND e.deleted_at IS NULL
+        AND <include refid="ownerPredicate"/>
+    </sql>
+    <sql id="toolKind">e.kind IN ('TOOL','SANDBOX','SKILL','RAG','MCP','WEB','SUB_AGENT','WORKSPACE','INSTALL')</sql>
+    <sql id="failedStatus">e.status IN ('FAILED','TIMED_OUT','REJECTED','UNKNOWN')</sql>
+    <sql id="groupedVisibleEvents">
+        FROM tianxuan_agent_observation_events g
+        WHERE g.tenant_id = #{tenantId} AND g.deleted_at IS NULL
+        AND <include refid="groupOwnerPredicate"/>
+    </sql>
+    <sql id="groupToolKind">g.kind IN ('TOOL','SANDBOX','SKILL','RAG','MCP','WEB','SUB_AGENT','WORKSPACE','INSTALL')</sql>
+    <sql id="groupFailedStatus">g.status IN ('FAILED','TIMED_OUT','REJECTED','UNKNOWN')</sql>
+    <sql id="runStatus">COALESCE(MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'END' THEN g.status END), MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'POINT' THEN g.status END), 'RUNNING')</sql>
+    <sql id="runStart">COALESCE(MIN(CASE WHEN g.kind = 'RUN' AND g.phase = 'START' THEN g.occurred_at END),MIN(g.occurred_at))</sql>
+    <sql id="runColumns">
+        g.run_id AS run_id, MAX(g.root_run_id) AS root_run_id, MAX(g.parent_run_id) AS parent_run_id,
+        MAX(g.session_id) AS session_id, MAX(g.turn_id) AS turn_id, MAX(g.user_id) AS user_id, MAX(g.agent_key) AS agent_key,
+        MAX(g.agent_version) AS agent_version, MAX(g.source) AS source, MAX(g.model) AS model,
+        <include refid="runStatus"/> AS status, MAX(g.trace_id) AS trace_id, <include refid="runStart"/> AS started_at,
+        MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'END' THEN g.occurred_at END) AS finished_at,
+        MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'END' THEN g.duration_ms END) AS duration_ms,
+        COUNT(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN 1 END) AS model_calls,
+        COUNT(DISTINCT CASE WHEN <include refid="groupToolKind"/> AND g.phase = 'END' THEN COALESCE(g.call_id,g.event_id) END) AS tool_calls,
+        COUNT(DISTINCT CASE WHEN g.kind = 'SANDBOX' AND g.phase = 'END' THEN COALESCE(g.call_id,g.event_id) END) AS sandbox_calls,
+        COUNT(CASE WHEN (g.kind = 'MODEL' OR <include refid="groupToolKind"/>) AND g.phase = 'END' AND <include refid="groupFailedStatus"/> THEN 1 END) AS failed_calls,
+        COALESCE(SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.input_tokens END),0) AS input_tokens,
+        COALESCE(SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.output_tokens END),0) AS output_tokens,
+        COALESCE(SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.total_tokens END),0) AS total_tokens,
+        SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.cost_usd END) AS cost_usd,
+        COUNT(*) AS event_count
+    </sql>
+    <sql id="groupedRuns">
+        SELECT <include refid="runColumns"/> <include refid="groupedVisibleEvents"/>
+        <if test="query.runId != null and query.runId != ''">AND g.run_id = #{query.runId}</if>
+        GROUP BY g.run_id
+        HAVING 1 = 1
+        <if test="query.sessionId != null and query.sessionId != ''">AND MAX(g.session_id) = #{query.sessionId}</if>
+        <if test="query.agentKey != null and query.agentKey != ''">AND MAX(g.agent_key) = #{query.agentKey}</if>
+        <if test="query.userId != null and query.userId != ''">AND MAX(g.user_id) = #{query.userId}</if>
+        <if test="query.status != null and query.status != ''">AND <include refid="runStatus"/> = #{query.status}</if>
+        <if test="query.traceId != null and query.traceId != ''">AND COUNT(CASE WHEN g.trace_id = #{query.traceId} THEN 1 END) &gt; 0</if>
+        <if test="query.from != null">AND <include refid="runStart"/> &gt;= #{query.from}</if>
+        <if test="query.to != null">AND <include refid="runStart"/> &lt; #{query.to}</if>
+        <if test="query.kind != null and query.kind != ''">AND COUNT(CASE WHEN g.kind = #{query.kind} THEN 1 END) &gt; 0</if>
+        <if test="query.model != null and query.model != ''">AND COUNT(CASE WHEN g.model = #{query.model} THEN 1 END) &gt; 0</if>
+        <if test="query.toolName != null and query.toolName != ''">AND COUNT(CASE WHEN <include refid="groupToolKind"/> AND g.name = #{query.toolName} THEN 1 END) &gt; 0</if>
+    </sql>
+    <select id="countRuns" resultType="long">
+        SELECT COUNT(*) FROM (<include refid="groupedRuns"/>) grouped
+    </select>
+    <select id="selectRuns" resultType="top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO">
+        <include refid="groupedRuns"/> ORDER BY started_at DESC, run_id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="summarizeRuns" resultType="top.egon.cola.platform.tianxuan.infrastructure.agent.po.AgentObservationTotalsVO">
+        SELECT COUNT(*) AS total_runs,
+            COUNT(CASE WHEN status IN ('COMPLETED','SUCCEEDED') THEN 1 END) AS completed_runs,
+            COUNT(CASE WHEN status IN ('FAILED','TIMED_OUT','REJECTED','UNKNOWN') THEN 1 END) AS failed_runs,
+            COUNT(CASE WHEN status IN ('RUNNING','WAITING','SUSPENDED') THEN 1 END) AS running_runs,
+            COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) AS cancelled_runs,
+            COUNT(DISTINCT user_id) AS active_users, COALESCE(SUM(model_calls),0) AS model_calls,
+            COALESCE(SUM(tool_calls),0) AS tool_calls, COALESCE(SUM(sandbox_calls),0) AS sandbox_calls,
+            COALESCE(SUM(failed_calls),0) AS failed_calls, COALESCE(SUM(input_tokens),0) AS input_tokens,
+            COALESCE(SUM(output_tokens),0) AS output_tokens, COALESCE(SUM(total_tokens),0) AS total_tokens,
+            CAST(AVG(duration_ms) AS BIGINT) AS avg_duration_ms, SUM(cost_usd) AS cost_usd
+        FROM (<include refid="groupedRuns"/>) grouped
+    </select>
+    <sql id="breakdownRunFilter">
+        AND e.run_id IN (SELECT matched.run_id FROM (<include refid="groupedRuns"/>) matched)
+    </sql>
+    <select id="summarizeModels" resultType="top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO$Breakdown">
+        SELECT COALESCE(e.model,e.name) AS name, COUNT(*) AS calls,
+            COUNT(CASE WHEN <include refid="failedStatus"/> THEN 1 END) AS failed_calls,
+            COALESCE(SUM(e.total_tokens),0) AS total_tokens, COALESCE(SUM(e.duration_ms),0) AS duration_ms
+        <include refid="visibleEvents"/> AND e.kind = 'MODEL' AND e.phase = 'END' <include refid="breakdownRunFilter"/>
+        GROUP BY COALESCE(e.model,e.name) ORDER BY calls DESC, name ASC
+    </select>
+    <select id="summarizeTools" resultType="top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO$Breakdown">
+        SELECT e.name AS name, COUNT(*) AS calls,
+            COUNT(CASE WHEN <include refid="failedStatus"/> THEN 1 END) AS failed_calls,
+            CAST(0 AS BIGINT) AS total_tokens, COALESCE(SUM(e.duration_ms),0) AS duration_ms
+        <include refid="visibleEvents"/> AND <include refid="toolKind"/> AND e.phase = 'END' <include refid="breakdownRunFilter"/>
+        GROUP BY e.name ORDER BY calls DESC, name ASC
+    </select>
+    <select id="selectRootEvents" resultMap="TianxuanAgentObservationEventsPOResultMap">
+        SELECT e.id,e.tenant_id,e.org_id,e.dept_id,e.create_user_id,e.create_time,e.update_user_id,e.update_time,e.deleted_at,e.version,
+               e.event_id,e.schema_version,e.user_id,e.session_id,e.turn_id,e.run_id,e.parent_run_id,e.root_run_id,e.trace_id,e.sequence,
+               e.occurred_at,e.agent_key,e.agent_version,e.source,e.kind,e.phase,e.name,e.status,e.call_id,e.parent_call_id,e.model,e.duration_ms,
+               e.input_tokens,e.output_tokens,e.total_tokens,e.cost_usd,e.error_code,
+               CASE WHEN <include refid="contentPredicate"/> THEN e.content ELSE NULL END AS content
+        <include refid="visibleEvents"/> AND e.root_run_id = #{rootRunId}
+        ORDER BY e.occurred_at ASC,e.run_id ASC,e.sequence ASC,e.event_id ASC LIMIT #{limit}
+    </select>
+</mapper>

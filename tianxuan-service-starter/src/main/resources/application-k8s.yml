@@ -103,6 +103,9 @@ egon:
               username: ${SPRING_DATASOURCE_USERNAME:}
               password: ${SPRING_DATASOURCE_PASSWORD:}
           tables:
+            tianxuan_agent_observation_events:
+              type: SINGLE
+              data-source: master_data
             tianxuan_dtp_audit_events:
               type: STANDARD_TENANT_ID
               shard-groups: [shard_0, shard_1]

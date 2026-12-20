@@ -169,6 +169,9 @@ egon:
               username: test
               password: test
           tables:
+            tianxuan_agent_observation_events:
+              type: SINGLE
+              data-source: master_data
             tianxuan_dtp_audit_events:
               type: STANDARD_TENANT_ID
               sharding-column: tenant_id
