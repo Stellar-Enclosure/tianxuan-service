@@ -89,7 +89,7 @@
         </otherwise></choose>
     </sql>
     <select id="findEventDigest" resultType="java.lang.String">
-        SELECT digest FROM tianxuan_agent_observation_events WHERE tenant_id = #{tenantId} AND event_id = #{eventId}
+        SELECT digest FROM tianxuan_agent_observation_events WHERE tenant_id = #{tenantId} AND event_id = #{eventId} AND deleted_at IS NULL
     </select>
     <sql id="visibleEvents">
         FROM tianxuan_agent_observation_events e
@@ -192,7 +192,7 @@
         SELECT e.id,e.tenant_id,e.org_id,e.dept_id,e.create_user_id,e.create_time,e.update_user_id,e.update_time,e.deleted_at,e.version,
                e.event_id,e.schema_version,e.user_id,e.session_id,e.turn_id,e.run_id,e.parent_run_id,e.root_run_id,e.trace_id,e.sequence,
                e.occurred_at,e.agent_key,e.agent_version,e.source,e.kind,e.phase,e.name,e.status,e.call_id,e.parent_call_id,e.model,e.duration_ms,
-               e.input_tokens,e.output_tokens,e.total_tokens,e.cost_usd,e.error_code,
+               e.input_tokens,e.output_tokens,e.total_tokens,e.cost_usd,e.error_code,e.digest,
                CASE WHEN <include refid="contentPredicate"/> THEN e.content ELSE NULL END AS content
         <include refid="visibleEvents"/> AND e.root_run_id = #{rootRunId}
         ORDER BY e.occurred_at ASC,e.run_id ASC,e.sequence ASC,e.event_id ASC LIMIT #{limit}

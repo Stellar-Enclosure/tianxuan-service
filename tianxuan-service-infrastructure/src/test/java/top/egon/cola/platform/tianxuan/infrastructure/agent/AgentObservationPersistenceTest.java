@@ -42,6 +42,8 @@ class AgentObservationPersistenceTest {
             insert(conn, 8, 2, "10", "suspended", "r3", "r3", 2, "RUN", "POINT", "agent", "SUSPENDED", 0, null);
             insert(conn, 9, 2, "10", "resumed", "r3", "r3", 3, "RUN", "POINT", "agent", "RUNNING", 0, null);
             insert(conn, 10, 2, "10", "early-start", "r3", "r3", 1, "RUN", "START", "agent", "RUNNING", 0, null);
+            insert(conn, 11, 2, "10", "deleted", "r4", "r4", 1, "RUN", "START", "agent", "RUNNING", 0, null);
+            stmt.execute("UPDATE tianxuan_agent_observation_events SET deleted_at = CURRENT_TIMESTAMP WHERE id = 11");
             assertThatThrownBy(
                     () -> insert(conn, 6, 2, "10", "end", "r", "r", 3, "RUN", "END", "agent", "COMPLETED", 0, 5L))
                     .isInstanceOf(SQLException.class);
@@ -59,6 +61,7 @@ class AgentObservationPersistenceTest {
             var all = AgentObservationScopeVO.unrestricted();
             var q = AgentObservationQuery.builder().kind("MODEL").build();
             assertThat(mapper.findEventDigest(2, "end")).isEqualTo("digest");
+            assertThat(mapper.findEventDigest(2, "deleted")).isNull();
             assertThat(mapper.countRuns(2, own, q)).isEqualTo(1);
             var run = mapper.selectRuns(2, own, q, 50, 0).getFirst();
             assertThat(run.status()).isEqualTo("COMPLETED");
@@ -85,7 +88,10 @@ class AgentObservationPersistenceTest {
                     .satisfies(b -> assertThat(b.failedCalls()).isEqualTo(1));
             assertThat(mapper.selectRootEvents(2, own, AgentObservationScopeVO.none(), "r", 10))
                     .hasSize(3)
-                    .allMatch(row -> row.getContent() == null);
+                    .allSatisfy(row -> {
+                        assertThat(row.getContent()).isNull();
+                        assertThat(row.getDigest()).isEqualTo("digest");
+                    });
             assertThat(mapper.selectRootEvents(2, all, own, "r", 10))
                     .hasSize(4)
                     .filteredOn(row -> row.getContent() != null)
