@@ -36,11 +36,8 @@ public class DtpAuditEventRepository extends EgonColaRepository<DtpAuditEventDAO
                                            int page,
                                            int size) {
         EgonColaTenantIdProvider.currentTenantId();
-        int maxPageSize = properties != null && properties.getPagination() != null
-                ? properties.getPagination().getMaxPageSize()
-                : 500;
         int safePage = Math.max(1, page);
-        int safeSize = Math.min(Math.max(1, size), maxPageSize);
+        int safeSize = Math.max(1, size);
         String normalizedApp = StringUtils.hasText(appName) ? appName.trim() : null;
         String normalizedInstance = StringUtils.hasText(instanceId) ? instanceId.trim() : null;
         String normalizedExecutor = StringUtils.hasText(executorName) ? executorName.trim() : null;

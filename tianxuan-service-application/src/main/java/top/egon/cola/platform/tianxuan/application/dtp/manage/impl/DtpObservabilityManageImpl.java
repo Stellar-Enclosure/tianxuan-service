@@ -143,7 +143,7 @@ public class DtpObservabilityManageImpl implements DtpObservabilityManage {
     public DtpGovernanceDomainService.AuditPage queryAuditRecords(DtpAuditQuery query) {
         DtpAuditQuery effective = query == null ? new DtpAuditQuery() : query;
         int page = Math.max(1, effective.getPage());
-        int size = Math.min(100, Math.max(1, effective.getSize()));
+        int size = Math.max(1, effective.getSize());
         return domainService.queryAuditRecords(
                 effective.getAppName(),
                 effective.getInstanceId(),

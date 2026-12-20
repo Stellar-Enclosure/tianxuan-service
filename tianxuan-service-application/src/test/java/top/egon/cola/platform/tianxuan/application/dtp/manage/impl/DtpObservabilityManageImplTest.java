@@ -3,6 +3,7 @@ package top.egon.cola.platform.tianxuan.application.dtp.manage.impl;
 import org.junit.jupiter.api.Test;
 import top.egon.cola.platform.tianxuan.application.dtp.pojo.command.ResizeDtpExecutorCommand;
 import top.egon.cola.platform.tianxuan.application.dtp.pojo.command.UpdateDtpVirtualLimitCommand;
+import top.egon.cola.platform.tianxuan.application.dtp.pojo.query.DtpAuditQuery;
 import top.egon.cola.platform.tianxuan.domain.dtp.entities.DtpPublishOutcome;
 import top.egon.cola.platform.tianxuan.domain.dtp.service.DtpGovernanceDomainService;
 
@@ -59,5 +60,17 @@ class DtpObservabilityManageImplTest {
 
         assertSame(expected, result);
         verify(domainService).publishVirtualLimit("order-service", "order-8081", "vPool", 200, "ops");
+    }
+
+    @Test
+    void defaultsAuditQuerySizeToFiftyAndAllowsLargeSizes() {
+        DtpGovernanceDomainService domainService = mock(DtpGovernanceDomainService.class);
+        DtpObservabilityManageImpl manage = new DtpObservabilityManageImpl(domainService);
+
+        manage.queryAuditRecords(null);
+        verify(domainService).queryAuditRecords(null, null, null, null, 1, 50);
+
+        manage.queryAuditRecords(DtpAuditQuery.builder().page(1).size(1000).build());
+        verify(domainService).queryAuditRecords(null, null, null, null, 1, 1000);
     }
 }

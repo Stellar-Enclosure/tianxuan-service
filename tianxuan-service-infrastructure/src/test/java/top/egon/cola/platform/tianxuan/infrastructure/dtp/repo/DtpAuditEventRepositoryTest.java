@@ -51,4 +51,20 @@ class DtpAuditEventRepositoryTest {
         verify(dao).countActivePage("tianxuan-service", null, "asyncExecutor", null);
         verify(dao).selectActivePage("tianxuan-service", null, "asyncExecutor", null, 0L, 20);
     }
+
+    @Test
+    void queryPageAllowsLargePageSizesWithoutUpperCap() {
+        MDC.put("tenantId", "9");
+        DtpAuditEventDAO dao = mock(DtpAuditEventDAO.class);
+        EgonColaMybatisPlusProperties properties = new EgonColaMybatisPlusProperties();
+        DtpAuditEventRepository repository = new DtpAuditEventRepository(dao, properties);
+
+        when(dao.countActivePage("tianxuan-service", null, null, null)).thenReturn(1L);
+        when(dao.selectActivePage("tianxuan-service", null, null, null, 0L, 1000)).thenReturn(List.of());
+
+        var page = repository.queryPage("tianxuan-service", null, null, null, 1, 1000);
+
+        assertThat(page.getSize()).isEqualTo(1000L);
+        verify(dao).selectActivePage("tianxuan-service", null, null, null, 0L, 1000);
+    }
 }

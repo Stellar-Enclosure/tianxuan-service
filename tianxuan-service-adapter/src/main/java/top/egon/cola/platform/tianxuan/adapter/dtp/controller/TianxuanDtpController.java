@@ -222,7 +222,7 @@ public class TianxuanDtpController {
             @RequestParam(required = false) String executorName,
             @RequestParam(required = false) String operator,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "50") int size) {
         return manage.queryAuditRecords(DtpAuditQuery.builder()
                 .appName(appName)
                 .instanceId(instanceId)
