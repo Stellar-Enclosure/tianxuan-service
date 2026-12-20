@@ -105,7 +105,17 @@
     </sql>
     <sql id="groupToolKind">g.kind IN ('TOOL','SANDBOX','SKILL','RAG','MCP','WEB','SUB_AGENT','WORKSPACE','INSTALL')</sql>
     <sql id="groupFailedStatus">g.status IN ('FAILED','TIMED_OUT','REJECTED','UNKNOWN')</sql>
-    <sql id="runStatus">COALESCE(MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'END' THEN g.status END), MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'POINT' THEN g.status END), 'RUNNING')</sql>
+    <!-- The immutable run sequence is authoritative even when events arrive out of order.
+         A terminal END takes priority. Pad positive bigint sequence to 19 digits for order-preserving aggregation. -->
+    <sql id="runStatus">
+        COALESCE(
+            SUBSTRING(MAX(CASE WHEN g.kind = 'RUN' AND g.phase = 'END'
+                THEN LPAD(CAST(g.sequence AS VARCHAR), 19, '0') || g.status END), 20),
+            SUBSTRING(MAX(CASE WHEN g.kind = 'RUN'
+                THEN LPAD(CAST(g.sequence AS VARCHAR), 19, '0') || g.status END), 20),
+            'RUNNING'
+        )
+    </sql>
     <sql id="runStart">COALESCE(MIN(CASE WHEN g.kind = 'RUN' AND g.phase = 'START' THEN g.occurred_at END),MIN(g.occurred_at))</sql>
     <sql id="runColumns">
         g.run_id AS run_id, MAX(g.root_run_id) AS root_run_id, MAX(g.parent_run_id) AS parent_run_id,
@@ -156,7 +166,9 @@
             COALESCE(SUM(tool_calls),0) AS tool_calls, COALESCE(SUM(sandbox_calls),0) AS sandbox_calls,
             COALESCE(SUM(failed_calls),0) AS failed_calls, COALESCE(SUM(input_tokens),0) AS input_tokens,
             COALESCE(SUM(output_tokens),0) AS output_tokens, COALESCE(SUM(total_tokens),0) AS total_tokens,
-            CAST(AVG(duration_ms) AS BIGINT) AS avg_duration_ms, SUM(cost_usd) AS cost_usd
+            CAST(AVG(duration_ms) AS BIGINT) AS avg_duration_ms,
+            CAST(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms) AS BIGINT) AS p95_duration_ms,
+            SUM(cost_usd) AS cost_usd
         FROM (<include refid="groupedRuns"/>) grouped
     </select>
     <sql id="breakdownRunFilter">

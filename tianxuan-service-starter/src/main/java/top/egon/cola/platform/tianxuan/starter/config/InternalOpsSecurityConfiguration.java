@@ -303,63 +303,105 @@ public class InternalOpsSecurityConfiguration {
         }
 
         /** Strict observation boundary: no legacy session fallback and no blanket scopes. */
-        private void handleAgentObservation(String token,HttpServletRequest request,HttpServletResponse response,FilterChain chain)
-                throws IOException,ServletException {
+        private void handleAgentObservation(String token, HttpServletRequest request, HttpServletResponse response,
+                FilterChain chain) throws IOException, ServletException {
             if (jwtVerifier == null || !jwtVerifier.isTianquanJwt(token)) {
-                writeJsonError(response,401,"AUTHENTICATION_REQUIRED","Agent observation requires a Tianquan access JWT"); return;
+                writeJsonError(
+                        response, 401, "AUTHENTICATION_REQUIRED", "Agent observation requires a Tianquan access JWT");
+                return;
             }
             final TianquanVerifiedJwtVO jwt;
-            try { jwt=jwtVerifier.verifyAccessToken(token); }
-            catch (TianquanJwtVerificationException failure) {
-                writeJsonError(response,401,"INVALID_TOKEN","Agent observation token invalid"); return;
+            try {
+                jwt = jwtVerifier.verifyAccessToken(token);
+            } catch (TianquanJwtVerificationException failure) {
+                writeJsonError(response, 401, "INVALID_TOKEN", "Agent observation token invalid");
+                return;
             }
-            String path=request.getRequestURI();
-            String tenantHeader=request.getHeader(TianquanClientCredentialsClient.HEADER_TENANT_ID);
+            String path = request.getRequestURI();
+            String tenantHeader = request.getHeader(TianquanClientCredentialsClient.HEADER_TENANT_ID);
             TianquanMeDataScopeVO scope;
             String permission;
             String auditUser;
             if ("POST".equals(request.getMethod()) && "/api/v1/tianxuan/agent-observations/events".equals(path)) {
-                if (jwt.kind()!=TianquanVerifiedJwtVO.TokenKind.SERVICE_ACCESS || !"tianji-agent-m2m".equals(jwt.clientId())
-                        || !jwt.audience().contains("tianxuan") || !jwt.scopes().contains("tianxuan:agent:ingest")) {
-                    writeJsonError(response,403,"AGENT_OBSERVATION_INGEST_DENIED","Agent observation service not authorized"); return;
+                if (jwt.kind() != TianquanVerifiedJwtVO.TokenKind.SERVICE_ACCESS
+                        || !"tianji-agent-m2m".equals(jwt.clientId()) || !jwt.audience().contains("tianxuan")
+                        || !jwt.scopes().contains("tianxuan:agent:ingest")) {
+                    writeJsonError(response, 403, "AGENT_OBSERVATION_INGEST_DENIED",
+                            "Agent observation service not authorized");
+                    return;
                 }
                 long tenantId;
-                try { tenantId=Long.parseLong(tenantHeader); }
-                catch (NumberFormatException failure) { writeJsonError(response,403,"TENANT_MISMATCH","Positive tenant is required"); return; }
-                if(tenantId<=0 || !String.valueOf(tenantId).equals(tenantHeader) || (jwt.tenantId()!=null && jwt.tenantId()!=tenantId)) {
-                    writeJsonError(response,403,"TENANT_MISMATCH","Observation tenant not authorized"); return;
+                try {
+                    tenantId = Long.parseLong(tenantHeader);
+                } catch (NumberFormatException failure) {
+                    writeJsonError(response, 403, "TENANT_MISMATCH", "Positive tenant is required");
+                    return;
                 }
-                scope=TianquanMeDataScopeVO.serviceAll(tenantId,"",jwt.clientId());
-                permission="SCOPE_tianxuan:agent:ingest";
-                auditUser="client:"+jwt.clientId();
-            } else if ("GET".equals(request.getMethod()) && (path.equals("/api/v1/tianxuan/agent-observations/runs")
-                    || path.equals("/api/v1/tianxuan/agent-observations/summary") || path.startsWith("/api/v1/tianxuan/agent-observations/runs/"))) {
-                if(jwt.kind()!=TianquanVerifiedJwtVO.TokenKind.USER_ACCESS || jwt.tenantId()==null || jwt.tenantId()<=0 || jwt.userId()==null || jwt.userId()<=0
-                        || (tenantHeader!=null && !String.valueOf(jwt.tenantId()).equals(tenantHeader))) {
-                    writeJsonError(response,403,"AGENT_OBSERVATION_READ_DENIED","Observation user or tenant not authorized"); return;
+                if (tenantId <= 0 || !String.valueOf(tenantId).equals(tenantHeader)
+                        || (jwt.tenantId() != null && jwt.tenantId() != tenantId)) {
+                    writeJsonError(response, 403, "TENANT_MISMATCH", "Observation tenant not authorized");
+                    return;
                 }
-                SessionActor actor=new SessionActor(jwt.tenantId(),jwt.tenantCode(),jwt.superAdmin(),false,null,jwt.username(),Set.of("tianxuan"));
-                try { scope=resolveDataScope(token,actor); }
-                catch(SessionVerificationFailure failure){writeJsonError(response,failure.httpStatus,failure.code,failure.getMessage());return;}
-                if(scope==null || scope.serviceAccount() || scope.tenantId()!=jwt.tenantId() || !jwt.userId().equals(scope.userId())
-                        || (!scope.superAdmin() && (!scope.subscribedApps().contains("tianxuan")
-                        || (!scope.pageCodes().contains("tianxuan.page.agent-observations") && !scope.menuScopes().containsKey("tianxuan.page.agent-observations"))))) {
-                    writeJsonError(response,403,"AGENT_OBSERVATION_READ_DENIED","Observation user or data scope not authorized");return;
+                scope = TianquanMeDataScopeVO.serviceAll(tenantId, "", jwt.clientId());
+                permission = "SCOPE_tianxuan:agent:ingest";
+                auditUser = "client:" + jwt.clientId();
+            } else if ("GET".equals(request.getMethod())
+                    && (path.equals("/api/v1/tianxuan/agent-observations/runs")
+                            || path.equals("/api/v1/tianxuan/agent-observations/summary")
+                            || path.startsWith("/api/v1/tianxuan/agent-observations/runs/"))) {
+                if (jwt.kind() != TianquanVerifiedJwtVO.TokenKind.USER_ACCESS || jwt.tenantId() == null
+                        || jwt.tenantId() <= 0 || jwt.userId() == null || jwt.userId() <= 0
+                        || (tenantHeader != null && !String.valueOf(jwt.tenantId()).equals(tenantHeader))) {
+                    writeJsonError(response, 403, "AGENT_OBSERVATION_READ_DENIED",
+                            "Observation user or tenant not authorized");
+                    return;
                 }
-                permission="SCOPE_tianxuan:agent:read";
-                auditUser="user:"+jwt.userId();
+                SessionActor actor = new SessionActor(jwt.tenantId(), jwt.tenantCode(), jwt.superAdmin(), false, null,
+                        jwt.username(), Set.of("tianxuan"));
+                try {
+                    scope = resolveDataScope(token, actor);
+                } catch (SessionVerificationFailure failure) {
+                    writeJsonError(response, failure.httpStatus, failure.code, failure.getMessage());
+                    return;
+                }
+                if (scope == null || scope.serviceAccount() || scope.tenantId() != jwt.tenantId()
+                        || !jwt.userId().equals(scope.userId())
+                        || (!scope.superAdmin()
+                                && (!scope.subscribedApps().contains("tianxuan")
+                                        || (!scope.pageCodes().contains("tianxuan.page.agent-observations")
+                                                && !scope.menuScopes().containsKey(
+                                                        "tianxuan.page.agent-observations"))))) {
+                    writeJsonError(response, 403, "AGENT_OBSERVATION_READ_DENIED",
+                            "Observation user or data scope not authorized");
+                    return;
+                }
+                permission = "SCOPE_tianxuan:agent:read";
+                auditUser = "user:" + jwt.userId();
             } else {
-                writeJsonError(response,403,"AGENT_OBSERVATION_METHOD_DENIED","Observation method not authorized");return;
+                writeJsonError(response, 403, "AGENT_OBSERVATION_METHOD_DENIED", "Observation method not authorized");
+                return;
             }
-            var auth = new UsernamePasswordAuthenticationToken(auditUser,null,List.of(new SimpleGrantedAuthority(permission)));
+            var auth = new UsernamePasswordAuthenticationToken(
+                    auditUser, null, List.of(new SimpleGrantedAuthority(permission)));
             SecurityContextHolder.getContext().setAuthentication(auth);
-            String previousTenant=MDC.get("tenantId"); String previousUser=MDC.get("userId");
-            MDC.put("tenantId",String.valueOf(scope.tenantId())); MDC.put("userId",auditUser);
-            try (var ignored=TianquanDataScopeContext.openActor(scope)) { chain.doFilter(request,response); }
-            finally {
+            String previousTenant = MDC.get("tenantId");
+            String previousUser = MDC.get("userId");
+            MDC.put("tenantId", String.valueOf(scope.tenantId()));
+            MDC.put("userId", auditUser);
+            try (var ignored = TianquanDataScopeContext.openActor(scope)) {
+                chain.doFilter(request, response);
+            } finally {
                 SecurityContextHolder.clearContext();
-                if(previousTenant==null) {MDC.remove("tenantId");} else {MDC.put("tenantId",previousTenant);}
-                if(previousUser==null) {MDC.remove("userId");} else {MDC.put("userId",previousUser);}
+                if (previousTenant == null) {
+                    MDC.remove("tenantId");
+                } else {
+                    MDC.put("tenantId", previousTenant);
+                }
+                if (previousUser == null) {
+                    MDC.remove("userId");
+                } else {
+                    MDC.put("userId", previousUser);
+                }
             }
         }
 
