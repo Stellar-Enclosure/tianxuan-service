@@ -1,5 +1,6 @@
 package top.egon.cola.platform.tianxuan.starter;
 
+import org.apache.ibatis.annotations.Mapper;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -16,9 +17,7 @@ import top.egon.cola.component.dtp.config.DynamicThreadPoolAutoConfig;
         }
 )
 @EnableConfigurationProperties(EgonColaMybatisPlusProperties.class)
-@MapperScan(basePackages = {
-        "top.egon.cola.platform.tianxuan.infrastructure.dtp.dao"
-})
+@MapperScan(basePackages = "top.egon.cola.platform.tianxuan.infrastructure", annotationClass = Mapper.class)
 public class OrganizationApplication {
 
     public static void main(String[] args) {
