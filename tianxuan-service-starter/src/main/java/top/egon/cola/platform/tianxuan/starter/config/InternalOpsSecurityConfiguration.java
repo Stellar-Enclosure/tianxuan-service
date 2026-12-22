@@ -532,13 +532,19 @@ public class InternalOpsSecurityConfiguration {
             if (provider == null) {
                 return null;
             }
+            TianquanAuthProperties props = authPropertiesObjectProvider != null
+                    ? authPropertiesObjectProvider.getIfAvailable()
+                    : null;
+            boolean failClosed = props == null || props.getDataScope().isFailClosed();
             try {
-                return provider.load(token, DATA_SCOPE_APP_CODE).orElse(null);
+                var scope = provider.load(token, DATA_SCOPE_APP_CODE).orElse(null);
+                if (scope == null && failClosed) {
+                    throw new SessionVerificationFailure(403, "DATA_SCOPE_UNAVAILABLE", "无法获取天权数据权限快照");
+                }
+                return scope;
+            } catch (SessionVerificationFailure ex) {
+                throw ex;
             } catch (RuntimeException ex) {
-                TianquanAuthProperties props = authPropertiesObjectProvider != null
-                        ? authPropertiesObjectProvider.getIfAvailable()
-                        : null;
-                boolean failClosed = props == null || props.getDataScope().isFailClosed();
                 if (failClosed) {
                     log.warn("加载天权 DataScope 快照失败 (failClosed=true): {}", ex.getMessage());
                     throw new SessionVerificationFailure(403, "DATA_SCOPE_UNAVAILABLE", "无法获取天权数据权限快照");

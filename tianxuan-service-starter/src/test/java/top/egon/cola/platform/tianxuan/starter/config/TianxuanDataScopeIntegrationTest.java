@@ -360,6 +360,31 @@ class TianxuanDataScopeIntegrationTest {
         assertThat(seenDeptMdc.get()).isEqualTo("100");
         assertThat(TianquanDataScopeContext.currentActor()).isNull();
 
+        TianquanDataScopeProvider emptyProvider = (token, appCode) -> Optional.empty();
+        var emptyScopeFilter = new InternalOpsSecurityConfiguration.TianquanSessionBearerFilter(
+                "http://127.0.0.1:18120", 1L, new ObjectMapper(), verifier, emptyProvider);
+        var emptyScopeReq = new MockHttpServletRequest("GET", "/api/v1/tianxuan/dtp/audit-events");
+        emptyScopeReq.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + userJwt.serialize());
+        var emptyScopeRes = new MockHttpServletResponse();
+        AtomicReference<Boolean> reached = new AtomicReference<>(false);
+        emptyScopeFilter.doFilter(emptyScopeReq, emptyScopeRes, (req, res) -> reached.set(true));
+        assertThat(emptyScopeRes.getStatus()).isEqualTo(403);
+        assertThat(reached.get()).isFalse();
+        assertThat(TianquanDataScopeContext.currentActor()).isNull();
+
+        var providerFactory = new org.springframework.beans.factory.support.StaticListableBeanFactory();
+        var failOpenProps = new TianquanAuthProperties();
+        failOpenProps.getDataScope().setFailClosed(false);
+        providerFactory.addBean("provider", emptyProvider);
+        providerFactory.addBean("properties", failOpenProps);
+        var failOpenFilter = new InternalOpsSecurityConfiguration.TianquanSessionBearerFilter(
+                "http://127.0.0.1:18120", 1L, new ObjectMapper(), verifier,
+                providerFactory.getBeanProvider(TianquanDataScopeProvider.class),
+                providerFactory.getBeanProvider(TianquanAuthProperties.class));
+        failOpenFilter.doFilter(emptyScopeReq, new MockHttpServletResponse(), (req, res) -> reached.set(true));
+        assertThat(reached.get()).isTrue();
+        assertThat(TianquanDataScopeContext.currentActor()).isNull();
+
         // SERVICE_ACCESS M2M JWT -> binds serviceAll without HTTP callback
         SignedJWT serviceJwt = new SignedJWT(
                 new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("kid-1").type(new JOSEObjectType("at+jwt")).build(),
