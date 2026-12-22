@@ -1,5 +1,6 @@
 package top.egon.cola.platform.tianxuan.starter.config;
 
+import top.egon.cola.platform.tianquan.auth.starter.datascope.TianquanDataScope;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -210,9 +211,9 @@ class TianxuanDataScopeIntegrationTest {
                 {"concurrencyLimit":32}
                 """;
 
-        // 1. User has tianxuan.page.dtp.executors but NO tianxuan:dtp:tune -> 403 DATA_SCOPE_ACTION_FORBIDDEN
+        // 1. User has the registered dashboard page but NO tianxuan:dtp:tune -> 403 DATA_SCOPE_ACTION_FORBIDDEN
         currentActor.set(actorVo(2L, "test1", false, 101L, "alice", 10L, 100L,
-                Map.of("tianxuan.page.dtp.executors", deptAndSub), Set.of()));
+                Map.of("tianxuan.page.dashboard", deptAndSub), Set.of()));
         mvc.perform(post("/api/v1/tianxuan/dtp/apps/order-svc/instances/pod-1/executors/orderPool/resize")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer tq_dtp_ro")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -226,9 +227,19 @@ class TianxuanDataScopeIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("DATA_SCOPE_ACTION_FORBIDDEN"));
 
-        // 2. User WITH tianxuan:dtp:tune -> 200 OK
+        // A tuning action cannot substitute for its registered owner page.
         currentActor.set(actorVo(2L, "test1", false, 101L, "alice", 10L, 100L,
                 Map.of("tianxuan.page.dtp.executors", deptAndSub), Set.of("tianxuan:dtp:tune")));
+        mvc.perform(post("/api/v1/tianxuan/dtp/apps/order-svc/instances/pod-1/executors/orderPool/resize")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer tq_dtp_wrong_page")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resizePayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("DATA_SCOPE_MENU_FORBIDDEN"));
+
+        // 2. User WITH tianxuan:dtp:tune -> 200 OK
+        currentActor.set(actorVo(2L, "test1", false, 101L, "alice", 10L, 100L,
+                Map.of("tianxuan.page.dashboard", deptAndSub), Set.of("tianxuan:dtp:tune")));
         mvc.perform(post("/api/v1/tianxuan/dtp/apps/order-svc/instances/pod-1/executors/orderPool/resize")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer tq_dtp_tuner")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -267,6 +278,19 @@ class TianxuanDataScopeIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer tq_k8s_ro"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("DATA_SCOPE_MENU_FORBIDDEN"));
+    }
+
+    @Test
+    void tuningActionsUseRegisteredDashboardPage() {
+        var scopes = java.util.Arrays.stream(TianxuanDtpController.class.getDeclaredMethods())
+                .map(method -> method.getAnnotation(TianquanDataScope.class))
+                .filter(scope -> scope != null && "tianxuan:dtp:tune".equals(scope.action()))
+                .toList();
+        assertThat(scopes).hasSize(3).allSatisfy(scope -> {
+            assertThat(scope.menu()).isEqualTo("tianxuan.page.dashboard");
+            assertThat(scope.mode()).isEqualTo(TianquanDataScope.Mode.WRITE);
+            assertThat(scope.fallbackMenus()).isEmpty();
+        });
     }
 
     @Test

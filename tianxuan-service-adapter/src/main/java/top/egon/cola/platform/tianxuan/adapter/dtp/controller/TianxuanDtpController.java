@@ -151,8 +151,7 @@ public class TianxuanDtpController {
     @RequiresPermissions(codes = {"tianxuan-service:dtp:resize"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.executors.resize", permission = "tianxuan-service:dtp:resize", name = "Resize DTP Executor")
     @TianquanDataScope(
-            menu = "tianxuan.page.dtp.executors",
-            fallbackMenus = {"tianxuan.page.dashboard"},
+            menu = "tianxuan.page.dashboard",
             action = "tianxuan:dtp:tune",
             mode = TianquanDataScope.Mode.WRITE
     )
@@ -171,8 +170,7 @@ public class TianxuanDtpController {
     @RequiresPermissions(codes = {"tianxuan-service:dtp:resize"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.executors.batch-resize", permission = "tianxuan-service:dtp:resize", name = "Batch Resize DTP Executor")
     @TianquanDataScope(
-            menu = "tianxuan.page.dtp.executors",
-            fallbackMenus = {"tianxuan.page.dashboard"},
+            menu = "tianxuan.page.dashboard",
             action = "tianxuan:dtp:tune",
             mode = TianquanDataScope.Mode.WRITE
     )
@@ -190,8 +188,7 @@ public class TianxuanDtpController {
     @RequiresPermissions(codes = {"tianxuan-service:dtp:virtual-limit"})
     @RBACAPIResource(code = "tianxuan-service.api.dtp.executors.virtual-limit", permission = "tianxuan-service:dtp:virtual-limit", name = "Update DTP Virtual Limit")
     @TianquanDataScope(
-            menu = "tianxuan.page.dtp.executors",
-            fallbackMenus = {"tianxuan.page.dashboard"},
+            menu = "tianxuan.page.dashboard",
             action = "tianxuan:dtp:tune",
             mode = TianquanDataScope.Mode.WRITE
     )
