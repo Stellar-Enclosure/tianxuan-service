@@ -47,7 +47,8 @@ class AgentObservationIngestTest {
             return true;
         });
         var service = new AgentObservationDomainServiceImpl(
-                repository, new AgentObservationEventConverterImpl(), new ObjectMapper().findAndRegisterModules());
+                repository, new AgentObservationEventConverterImpl(), new ObjectMapper().findAndRegisterModules(),
+                null, null);
         var event = event(Map.of("password", "sentinel-secret", "message", "Bearer opaque.abc", "result", "done"));
         service.ingest(2, event);
         assertThat(inserted.get().getContent())
@@ -70,7 +71,8 @@ class AgentObservationIngestTest {
         MDC.put("tenantId", "2");
         var repository = mock(TianxuanAgentObservationEventsRepository.class);
         var service = new AgentObservationDomainServiceImpl(
-                repository, new AgentObservationEventConverterImpl(), new ObjectMapper().findAndRegisterModules());
+                repository, new AgentObservationEventConverterImpl(), new ObjectMapper().findAndRegisterModules(),
+                null, null);
         var scope = AgentObservationScopeVO.unrestricted();
         var query = AgentObservationQuery.builder().pageNo(2).pageSize(10000).build();
         when(repository.countRuns(2, scope, query)).thenReturn(10017L);

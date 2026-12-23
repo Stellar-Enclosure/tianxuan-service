@@ -12,6 +12,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationQue
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentSecurityPostureVO;
 import top.egon.cola.platform.tianxuan.domain.agent.service.AgentObservationDomainService;
 
 @Slf4j
@@ -35,6 +36,11 @@ public class AgentObservationQueryExe {
     public AgentObservationDetailVO detail(
             long tenantId, AgentObservationScopeVO scope, AgentObservationScopeVO contentScope, String runId) {
         return domain.detail(tenantId, scope, contentScope, runId);
+    }
+
+    public AgentSecurityPostureVO posture(
+            long tenantId, AgentObservationScopeVO scope, int windowHours, String agentKey) {
+        return domain.posture(tenantId, scope, windowHours, agentKey);
     }
 
     private static void validate(AgentObservationQuery query) {

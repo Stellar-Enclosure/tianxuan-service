@@ -32,7 +32,7 @@ public record AgentObservationEventVO(
         @NotBlank @Size(max = 128) String agentKey,
         @PositiveOrZero Long agentVersion,
         @NotBlank @Pattern(regexp = "CHAT|EXECUTE_SI|PROCESS|RUNTIME_V2") String source,
-        @NotBlank @Pattern(regexp = "RUN|MODEL|TOOL|SANDBOX|SKILL|RAG|MCP|WEB|SUB_AGENT|ARTIFACT|CITATION|CONTEXT|MEMORY|APPROVAL|INSTALL|WORKSPACE|GUARD|CIRCUIT_BREAKER|FEEDBACK") String kind,
+        @NotBlank @Pattern(regexp = "RUN|MODEL|TOOL|SANDBOX|SKILL|RAG|MCP|WEB|SUB_AGENT|ARTIFACT|CITATION|CONTEXT|MEMORY|APPROVAL|INSTALL|WORKSPACE|GUARD|CIRCUIT_BREAKER|FEEDBACK|INTENT") String kind,
         @NotBlank @Pattern(regexp = "START|END|POINT") String phase,
         @NotBlank @Size(max = 256) String name,
         @NotBlank @Pattern(regexp = "RUNNING|COMPLETED|SUCCEEDED|FAILED|CANCELLED|TIMED_OUT|REJECTED|UNKNOWN|WAITING|SUSPENDED") String status,

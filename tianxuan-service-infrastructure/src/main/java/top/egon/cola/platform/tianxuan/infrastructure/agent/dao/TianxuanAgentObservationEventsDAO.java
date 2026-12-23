@@ -3,6 +3,7 @@ package top.egon.cola.platform.tianxuan.infrastructure.agent.dao;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -13,6 +14,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationQue
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
+import top.egon.cola.platform.tianxuan.infrastructure.agent.po.AgentObservationPostureRow;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.po.AgentObservationTotalsVO;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.po.TianxuanAgentObservationEventsPO;
 
@@ -36,4 +38,7 @@ public interface TianxuanAgentObservationEventsDAO extends EgonColaMapper<Tianxu
     List<TianxuanAgentObservationEventsPO> selectRootEvents(@Param("tenantId") long tenantId,
             @Param("scope") AgentObservationScopeVO scope, @Param("contentScope") AgentObservationScopeVO contentScope,
             @Param("rootRunId") String rootRunId, @Param("limit") int limit);
+    List<AgentObservationPostureRow> selectPostureEvents(@Param("tenantId") long tenantId,
+            @Param("scope") AgentObservationScopeVO scope, @Param("from") Instant from,
+            @Param("agentKey") String agentKey, @Param("limit") int limit);
 }

@@ -7,6 +7,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRun
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentRunFeedbackCmd;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentSecurityPostureVO;
 public interface AgentObservationDomainService {
     void ingest(long tenantId, AgentObservationEventVO event);
     PageResultRecord<AgentObservationRunVO> listRuns(
@@ -16,4 +17,6 @@ public interface AgentObservationDomainService {
             long tenantId, AgentObservationScopeVO scope, AgentObservationScopeVO contentScope, String runId);
     void submitFeedback(long tenantId, long actorUserId, AgentObservationScopeVO scope,
             String runId, AgentRunFeedbackCmd cmd);
+    AgentSecurityPostureVO posture(
+            long tenantId, AgentObservationScopeVO scope, int windowHours, String agentKey);
 }

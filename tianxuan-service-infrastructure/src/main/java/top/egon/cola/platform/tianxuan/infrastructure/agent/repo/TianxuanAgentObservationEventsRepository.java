@@ -1,5 +1,6 @@
 package top.egon.cola.platform.tianxuan.infrastructure.agent.repo;
 
+import java.time.Instant;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -16,6 +17,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRun
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.dao.TianxuanAgentObservationEventsDAO;
+import top.egon.cola.platform.tianxuan.infrastructure.agent.po.AgentObservationPostureRow;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.po.AgentObservationTotalsVO;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.po.TianxuanAgentObservationEventsPO;
 
@@ -70,5 +72,10 @@ public class TianxuanAgentObservationEventsRepository
     public List<TianxuanAgentObservationEventsPO> selectRootEvents(long tenantId, AgentObservationScopeVO scope,
             AgentObservationScopeVO contentScope, String rootRunId, int limit) {
         return baseMapper.selectRootEvents(tenantId, scope, contentScope, rootRunId, limit);
+    }
+
+    public List<AgentObservationPostureRow> selectPostureEvents(
+            long tenantId, AgentObservationScopeVO scope, Instant from, String agentKey, int limit) {
+        return baseMapper.selectPostureEvents(tenantId, scope, from, agentKey, limit);
     }
 }

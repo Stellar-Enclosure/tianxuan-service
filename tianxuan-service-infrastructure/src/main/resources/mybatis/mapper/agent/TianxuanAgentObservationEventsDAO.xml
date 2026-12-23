@@ -221,4 +221,15 @@
         <include refid="visibleEvents"/> AND e.root_run_id = #{rootRunId}
         ORDER BY e.occurred_at ASC,e.run_id ASC,e.sequence ASC,e.event_id ASC LIMIT #{limit}
     </select>
+    <select id="selectPostureEvents" resultType="top.egon.cola.platform.tianxuan.infrastructure.agent.po.AgentObservationPostureRow">
+        SELECT e.event_id AS event_id, e.occurred_at AS occurred_at, e.run_id AS run_id, e.trace_id AS trace_id,
+               e.agent_key AS agent_key, e.user_id AS user_id, e.kind AS kind, e.phase AS phase,
+               e.name AS name, e.status AS status, e.error_code AS error_code,
+               e.duration_ms AS duration_ms, e.ttft_ms AS ttft_ms
+        <include refid="visibleEvents"/>
+        AND e.occurred_at &gt;= #{from}
+        AND e.kind IN ('RUN','MODEL','GUARD','CIRCUIT_BREAKER','INTENT','APPROVAL')
+        <if test="agentKey != null and agentKey != ''">AND e.agent_key = #{agentKey}</if>
+        ORDER BY e.occurred_at DESC, e.id DESC LIMIT #{limit}
+    </select>
 </mapper>
