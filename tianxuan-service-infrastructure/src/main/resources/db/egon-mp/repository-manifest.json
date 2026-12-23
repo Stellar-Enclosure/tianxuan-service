@@ -20,6 +20,11 @@
       "version": "20261220_001",
       "path": "db/egon-mp/V20261220_001__init_agent_observation_events.sql",
       "sha256": "cb5d63936c0cb4c5e23925642827d6d6814bdd5f67975b026821e5f5d5f5f10f"
+    },
+    {
+      "version": "20261223_001",
+      "path": "db/egon-mp/V20261223_001__agent_security_and_evaluation.sql",
+      "sha256": "939af43e4550bb4d5276266a6fae617a8195ae1bd352106adaa13a916294d677"
     }
   ]
 }

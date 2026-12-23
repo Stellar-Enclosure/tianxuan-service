@@ -32,10 +32,16 @@ class AgentObservationPersistenceTest {
             String create =
                     sql.substring(sql.indexOf("CREATE TABLE"), sql.indexOf(");", sql.indexOf("CREATE TABLE")) + 2);
             stmt.execute(create.replace("timestamptz(6)", "timestamp(6) with time zone"));
+            stmt.execute("ALTER TABLE tianxuan_agent_observation_events ADD COLUMN ttft_ms bigint");
+            stmt.execute("ALTER TABLE tianxuan_agent_observation_events ADD COLUMN step_index integer");
             stmt.execute("CREATE UNIQUE INDEX uq_test ON tianxuan_agent_observation_events(tenant_id,event_id)");
             insert(conn, 1, 2, "10", "end", "r", "r", 3, "RUN", "END", "agent", "COMPLETED", 10, 100L);
             insert(conn, 2, 2, "10", "model", "r", "r", 2, "MODEL", "END", "m", "SUCCEEDED", 10, 5L);
+            stmt.execute("UPDATE tianxuan_agent_observation_events SET ttft_ms = 240, step_index = 1 WHERE id = 2");
             insert(conn, 3, 2, "10", "start", "r", "r", 1, "RUN", "START", "agent", "RUNNING", 0, null);
+            insert(conn, 12, 2, "10", "guard-hit", "r", "r", 4, "GUARD", "POINT", "tool_argument_guard", "REJECTED", 0, null);
+            insert(conn, 13, 2, "10", "cb-hit", "r", "r", 5, "CIRCUIT_BREAKER", "POINT", "autocompact_circuit_breaker", "REJECTED", 0, null);
+            insert(conn, 14, 2, "10", "fb-up", "r", "r", 6, "FEEDBACK", "POINT", "user_feedback_up", "SUCCEEDED", 0, null);
             insert(conn, 4, 2, "20", "child", "child", "r", 1, "SANDBOX", "END", "code", "FAILED", 0, 5L);
             insert(conn, 5, 3, "10", "end", "r", "r", 3, "RUN", "END", "agent", "FAILED", 0, 5L);
             insert(conn, 7, 2, "10", "second-end", "r2", "r2", 4, "RUN", "END", "agent", "FAILED", 0, 500L);
@@ -65,13 +71,22 @@ class AgentObservationPersistenceTest {
             assertThat(mapper.countRuns(2, own, q)).isEqualTo(1);
             var run = mapper.selectRuns(2, own, q, 50, 0).getFirst();
             assertThat(run.status()).isEqualTo("COMPLETED");
-            assertThat(run.eventCount()).isEqualTo(3);
+            assertThat(run.eventCount()).isEqualTo(6);
             assertThat(run.totalTokens()).isEqualTo(10); // RUN aggregate tokens never count twice
             assertThat(run.modelCalls()).isEqualTo(1);
+            assertThat(run.avgTtftMs()).isEqualTo(240L);
+            assertThat(run.guardBlockedCalls()).isEqualTo(1L);
+            assertThat(run.circuitBreakerTrips()).isEqualTo(1L);
+            assertThat(run.positiveFeedbacks()).isEqualTo(1L);
             assertThat(mapper.summarizeRuns(2, own, q).totalRuns()).isEqualTo(1);
             var totals = mapper.summarizeRuns(2, own, AgentObservationQuery.builder().build());
             assertThat(totals.p95DurationMs()).isEqualTo(480L);
+            assertThat(totals.p95TtftMs()).isEqualTo(240L);
+            assertThat(totals.guardBlockedCalls()).isEqualTo(1L);
+            assertThat(totals.circuitBreakerTrips()).isEqualTo(1L);
+            assertThat(totals.positiveFeedbacks()).isEqualTo(1L);
             assertThat(totals.costUsd()).isNull();
+            assertThat(mapper.summarizeGuards(2, own, AgentObservationQuery.builder().build())).hasSize(2);
             assertThat(mapper.selectRuns(2, own, AgentObservationQuery.builder().runId("r3").build(), 1, 0)
                                .getFirst()
                                .status())
@@ -87,15 +102,15 @@ class AgentObservationPersistenceTest {
                     .singleElement()
                     .satisfies(b -> assertThat(b.failedCalls()).isEqualTo(1));
             assertThat(mapper.selectRootEvents(2, own, AgentObservationScopeVO.none(), "r", 10))
-                    .hasSize(3)
+                    .hasSize(6)
                     .allSatisfy(row -> {
                         assertThat(row.getContent()).isNull();
                         assertThat(row.getDigest()).isEqualTo("digest");
                     });
             assertThat(mapper.selectRootEvents(2, all, own, "r", 10))
-                    .hasSize(4)
+                    .hasSize(7)
                     .filteredOn(row -> row.getContent() != null)
-                    .hasSize(3);
+                    .hasSize(6);
             assertThat(mapper.countRuns(3, own, AgentObservationQuery.builder().status("COMPLETED").build())).isZero();
             assertThat(mapper.countRuns(2, AgentObservationScopeVO.none(), q)).isZero();
         } finally {

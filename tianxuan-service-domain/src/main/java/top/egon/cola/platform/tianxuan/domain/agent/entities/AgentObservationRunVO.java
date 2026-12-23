@@ -27,5 +27,10 @@ public record AgentObservationRunVO(
         long outputTokens,
         long totalTokens,
         BigDecimal costUsd,
-        long eventCount) {
+        long eventCount,
+        Long avgTtftMs,
+        long guardBlockedCalls,
+        long circuitBreakerTrips,
+        long positiveFeedbacks,
+        long negativeFeedbacks) {
 }

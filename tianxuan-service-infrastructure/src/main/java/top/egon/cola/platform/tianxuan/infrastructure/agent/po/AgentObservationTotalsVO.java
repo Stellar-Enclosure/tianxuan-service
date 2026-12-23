@@ -19,5 +19,15 @@ public record AgentObservationTotalsVO(
         long totalTokens,
         Long avgDurationMs,
         Long p95DurationMs,
-        BigDecimal costUsd) {
+        BigDecimal costUsd,
+        Double avgSteps,
+        Long avgTtftMs,
+        Long p95TtftMs,
+        long failedToolCalls,
+        long guardBlockedCalls,
+        long guardWarnedCalls,
+        long circuitBreakerTrips,
+        long approvalRejections,
+        long positiveFeedbacks,
+        long negativeFeedbacks) {
 }

@@ -130,7 +130,9 @@ class AgentObservationAssemblyTest {
                 postgres.setDatabaseName("stellar_observation_it");
                 postgres.setUser(System.getProperty("user.name"));
                 var singleRule = new SingleRuleConfiguration(
-                        List.of("master_data.public.tianxuan_agent_observation_events"), "master_data");
+                        List.of("master_data.public.tianxuan_agent_observation_events",
+                                "master_data.public.tianxuan_agent_eval_cases",
+                                "master_data.public.tianxuan_agent_eval_runs"), "master_data");
                 return ShardingSphereDataSourceFactory.createDataSource(
                         "agent_assembly_test", Map.of("master_data", postgres), List.of(singleRule), new Properties());
             }
@@ -144,6 +146,8 @@ class AgentObservationAssemblyTest {
                                  .replace("timestamptz(6)", "timestamp(6) with time zone");
             try (var connection = source.getConnection(); var statement = connection.createStatement()) {
                 statement.execute(ddl);
+                statement.execute("ALTER TABLE tianxuan_agent_observation_events ADD COLUMN ttft_ms bigint");
+                statement.execute("ALTER TABLE tianxuan_agent_observation_events ADD COLUMN step_index integer");
             }
             return source;
         }

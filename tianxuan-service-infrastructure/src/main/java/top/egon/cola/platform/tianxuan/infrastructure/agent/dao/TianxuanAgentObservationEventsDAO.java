@@ -31,6 +31,8 @@ public interface TianxuanAgentObservationEventsDAO extends EgonColaMapper<Tianxu
             @Param("scope") AgentObservationScopeVO scope, @Param("query") AgentObservationQuery query);
     List<AgentObservationSummaryVO.Breakdown> summarizeTools(@Param("tenantId") long tenantId,
             @Param("scope") AgentObservationScopeVO scope, @Param("query") AgentObservationQuery query);
+    List<AgentObservationSummaryVO.Breakdown> summarizeGuards(@Param("tenantId") long tenantId,
+            @Param("scope") AgentObservationScopeVO scope, @Param("query") AgentObservationQuery query);
     List<TianxuanAgentObservationEventsPO> selectRootEvents(@Param("tenantId") long tenantId,
             @Param("scope") AgentObservationScopeVO scope, @Param("contentScope") AgentObservationScopeVO contentScope,
             @Param("rootRunId") String rootRunId, @Param("limit") int limit);

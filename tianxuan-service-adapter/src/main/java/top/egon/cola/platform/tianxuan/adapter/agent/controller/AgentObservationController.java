@@ -51,6 +51,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationQue
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentRunFeedbackCmd;
 
 @Slf4j
 @RestController("agentObservationController")
@@ -114,6 +115,13 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSum
         {
             @LocalizedText(locale = "en-US", text = "Read Agent run details")
             , @LocalizedText(locale = "zh-CN", text = "查询 Agent 运行详情")
+        })
+@PermissionMessage(pageCode = AgentObservationController.LABEL_PAGE, key = "api.agent-observations.feedback.write",
+        defaultLocale = "en-US",
+        defaults =
+        {
+            @LocalizedText(locale = "en-US", text = "Submit Agent run feedback")
+            , @LocalizedText(locale = "zh-CN", text = "提交 Agent 运行反馈")
         })
 @RequiredArgsConstructor(onConstructor_ = @Autowired)
 @Validated
@@ -233,6 +241,27 @@ public class AgentObservationController {
             auditReadFailure(actor, "detail", runId, includeContent, failure);
             throw failure;
         }
+    }
+
+    @PostMapping("/runs/{runId}/feedback")
+    @Operation(operationId = "tianxuanAgentObservationFeedbackV1", summary = "Submit quality feedback on a visible Agent run")
+    @ApiResponse(responseCode = "204", description = "Feedback accepted")
+    @EgonGatewayPolicy(exposure = EgonGatewayPolicy.Exposure.EXTERNAL, idempotency = EgonGatewayPolicy.Idempotency.TRUE)
+    @PreAuthorize("hasAuthority('SCOPE_tianxuan:agent:read')")
+    @PermissionResource(key = "tianxuan-service.api.agent-observations.feedback.write", type = ResourceType.API,
+            labelPage = LABEL_PAGE, labelKey = "api.agent-observations.feedback.write",
+            allowedPrincipals = PermissionManifest.PrincipalType.USER, oauthScopes = READ)
+    @RequiresPermissions(codes = READ)
+    @RBACAPIResource(code = "tianxuan-service.api.agent-observations.feedback.write", permission = READ,
+            name = "Submit Agent run feedback")
+    public ResponseEntity<Void> submitFeedback(
+            @PathVariable @NotBlank @Size(max = 128) String runId,
+            @Valid @RequestBody AgentRunFeedbackCmd cmd) {
+        var actor = readActor();
+        manage.submitFeedback(actor.tenantId(), actor.userId(), queryScope(actor), runId, cmd);
+        log.info("Agent observation feedback recorded tenant={} user={} run={} rating={}",
+                actor.tenantId(), actor.userId(), auditIdentifier(runId), cmd.rating());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     private static TianquanMeDataScopeVO readActor() {

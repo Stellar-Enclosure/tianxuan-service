@@ -167,6 +167,12 @@ egon:
             tianxuan_agent_observation_events:
               type: SINGLE
               data-source: master_data
+            tianxuan_agent_eval_cases:
+              type: SINGLE
+              data-source: master_data
+            tianxuan_agent_eval_runs:
+              type: SINGLE
+              data-source: master_data
             tianxuan_dtp_audit_events:
               type: STANDARD_TENANT_ID
               sharding-column: tenant_id

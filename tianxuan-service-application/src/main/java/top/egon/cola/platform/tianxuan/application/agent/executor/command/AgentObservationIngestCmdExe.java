@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationEventVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentRunFeedbackCmd;
 import top.egon.cola.platform.tianxuan.domain.agent.service.AgentObservationDomainService;
 
 @Slf4j
@@ -20,5 +22,11 @@ public class AgentObservationIngestCmdExe {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void execute(long tenantId, AgentObservationEventVO event) {
         domain.ingest(tenantId, event);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void submitFeedback(long tenantId, long actorUserId, AgentObservationScopeVO scope,
+            String runId, AgentRunFeedbackCmd cmd) {
+        domain.submitFeedback(tenantId, actorUserId, scope, runId, cmd);
     }
 }

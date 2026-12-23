@@ -7,12 +7,14 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +32,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationQue
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentRunFeedbackCmd;
 import top.egon.cola.platform.tianxuan.domain.agent.service.AgentObservationDomainService;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.converter.AgentObservationEventConverter;
 import top.egon.cola.platform.tianxuan.infrastructure.agent.po.TianxuanAgentObservationEventsPO;
@@ -126,8 +129,12 @@ public class AgentObservationDomainServiceImpl implements AgentObservationDomain
                 totals.runningRuns(), totals.cancelledRuns(), totals.activeUsers(), totals.modelCalls(),
                 totals.toolCalls(), totals.sandboxCalls(), totals.failedCalls(), totals.inputTokens(),
                 totals.outputTokens(), totals.totalTokens(), totals.avgDurationMs(), totals.p95DurationMs(),
-                totals.costUsd(), repository.summarizeModels(tenantId, scope, query),
-                repository.summarizeTools(tenantId, scope, query));
+                totals.costUsd(), totals.avgSteps(), totals.avgTtftMs(), totals.p95TtftMs(),
+                totals.failedToolCalls(), totals.guardBlockedCalls(), totals.guardWarnedCalls(),
+                totals.circuitBreakerTrips(), totals.approvalRejections(), totals.positiveFeedbacks(),
+                totals.negativeFeedbacks(), repository.summarizeModels(tenantId, scope, query),
+                repository.summarizeTools(tenantId, scope, query),
+                repository.summarizeGuards(tenantId, scope, query));
     }
 
     @Override
@@ -164,6 +171,64 @@ public class AgentObservationDomainServiceImpl implements AgentObservationDomain
         return new AgentObservationDetailVO(run, List.copyOf(events), contentIncluded, truncated);
     }
 
+    @Override
+    public void submitFeedback(long tenantId, long actorUserId, AgentObservationScopeVO scope,
+            String runId, AgentRunFeedbackCmd cmd) {
+        verifyReadScope(tenantId, scope);
+        List<AgentObservationRunVO> runs =
+                repository.selectRuns(tenantId, scope, AgentObservationQuery.builder().runId(runId).build(), 1, 0);
+        if (runs.isEmpty()) {
+            throw new OrganizationApplicationException(
+                    OrganizationFailureType.NOT_FOUND, "AGENT_OBSERVATION_NOT_FOUND", "run not found");
+        }
+        AgentObservationRunVO run = runs.getFirst();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("rating", cmd.rating());
+        body.put("reviewerUserId", String.valueOf(actorUserId));
+        if (cmd.category() != null && !cmd.category().isBlank()) {
+            body.put("category", cmd.category().trim());
+        }
+        if (cmd.comment() != null && !cmd.comment().isBlank()) {
+            body.put("comment", cmd.comment().trim());
+        }
+        String eventId = "fb-" + UUID.randomUUID().toString().replace("-", "");
+        AgentObservationEventVO event = new AgentObservationEventVO(
+                1,
+                eventId,
+                String.valueOf(tenantId),
+                run.userId(),
+                "0",
+                "0",
+                run.sessionId(),
+                run.turnId(),
+                run.runId(),
+                run.parentRunId(),
+                run.rootRunId(),
+                run.traceId(),
+                System.currentTimeMillis(),
+                Instant.now(),
+                run.agentKey(),
+                run.agentVersion(),
+                run.source(),
+                "FEEDBACK",
+                "POINT",
+                "UP".equals(cmd.rating()) ? "user_feedback_up" : "user_feedback_down",
+                "UP".equals(cmd.rating()) ? "SUCCEEDED" : "FAILED",
+                null,
+                null,
+                run.model(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                "DOWN".equals(cmd.rating()) ? "USER_NEGATIVE_FEEDBACK" : null,
+                body,
+                null,
+                null);
+        ingest(tenantId, event);
+    }
+
     private AgentObservationEventVO toView(TianxuanAgentObservationEventsPO row, String content) {
         return new AgentObservationEventVO(row.getSchemaVersion(), row.getEventId(), String.valueOf(row.getTenantId()),
                 row.getUserId(), String.valueOf(row.getOrgId()), String.valueOf(row.getDeptId()), row.getSessionId(),
@@ -171,7 +236,7 @@ public class AgentObservationDomainServiceImpl implements AgentObservationDomain
                 row.getSequence(), row.getOccurredAt(), row.getAgentKey(), row.getAgentVersion(), row.getSource(),
                 row.getKind(), row.getPhase(), row.getName(), row.getStatus(), row.getCallId(), row.getParentCallId(),
                 row.getModel(), row.getDurationMs(), row.getInputTokens(), row.getOutputTokens(), row.getTotalTokens(),
-                row.getCostUsd(), row.getErrorCode(), deserialize(content));
+                row.getCostUsd(), row.getErrorCode(), deserialize(content), row.getTtftMs(), row.getStepIndex());
     }
 
     private Object redact(Object value, int depth) {

@@ -31,6 +31,8 @@
         <result column="cost_usd" property="costUsd"/>
         <result column="error_code" property="errorCode"/>
         <result column="content" property="content"/>
+        <result column="ttft_ms" property="ttftMs"/>
+        <result column="step_index" property="stepIndex"/>
         <result column="digest" property="digest"/>
         <result column="tenant_id" property="tenantId"/>
         <result column="org_id" property="orgId"/>
@@ -42,7 +44,7 @@
         <result column="deleted_at" property="deletedAt"/>
         <result column="version" property="version"/>
     </resultMap>
-    <sql id="columns">id, tenant_id, org_id, dept_id, create_user_id, create_time, update_user_id, update_time, deleted_at, version, event_id, schema_version, user_id, session_id, turn_id, run_id, parent_run_id, root_run_id, trace_id, sequence, occurred_at, agent_key, agent_version, source, kind, phase, name, status, call_id, parent_call_id, model, duration_ms, input_tokens, output_tokens, total_tokens, cost_usd, error_code, content, digest</sql>
+    <sql id="columns">id, tenant_id, org_id, dept_id, create_user_id, create_time, update_user_id, update_time, deleted_at, version, event_id, schema_version, user_id, session_id, turn_id, run_id, parent_run_id, root_run_id, trace_id, sequence, occurred_at, agent_key, agent_version, source, kind, phase, name, status, call_id, parent_call_id, model, duration_ms, input_tokens, output_tokens, total_tokens, cost_usd, error_code, content, ttft_ms, step_index, digest</sql>
     <select id="selectActiveById" resultMap="TianxuanAgentObservationEventsPOResultMap">
         SELECT <include refid="columns"/> FROM tianxuan_agent_observation_events WHERE id = #{id} AND deleted_at IS NULL
     </select>
@@ -132,7 +134,12 @@
         COALESCE(SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.output_tokens END),0) AS output_tokens,
         COALESCE(SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.total_tokens END),0) AS total_tokens,
         SUM(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.cost_usd END) AS cost_usd,
-        COUNT(*) AS event_count
+        COUNT(*) AS event_count,
+        CAST(AVG(CASE WHEN g.kind = 'MODEL' AND g.phase = 'END' THEN g.ttft_ms END) AS BIGINT) AS avg_ttft_ms,
+        COUNT(CASE WHEN g.kind = 'GUARD' AND g.status = 'REJECTED' THEN 1 END) AS guard_blocked_calls,
+        COUNT(CASE WHEN g.kind = 'CIRCUIT_BREAKER' THEN 1 END) AS circuit_breaker_trips,
+        COUNT(CASE WHEN g.kind = 'FEEDBACK' AND g.status = 'SUCCEEDED' THEN 1 END) AS positive_feedbacks,
+        COUNT(CASE WHEN g.kind = 'FEEDBACK' AND g.status = 'FAILED' THEN 1 END) AS negative_feedbacks
     </sql>
     <sql id="groupedRuns">
         SELECT <include refid="runColumns"/> <include refid="groupedVisibleEvents"/>
@@ -168,7 +175,17 @@
             COALESCE(SUM(output_tokens),0) AS output_tokens, COALESCE(SUM(total_tokens),0) AS total_tokens,
             CAST(AVG(duration_ms) AS BIGINT) AS avg_duration_ms,
             CAST(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms) AS BIGINT) AS p95_duration_ms,
-            SUM(cost_usd) AS cost_usd
+            SUM(cost_usd) AS cost_usd,
+            CAST(AVG(CAST(model_calls AS DOUBLE PRECISION)) AS DOUBLE PRECISION) AS avg_steps,
+            CAST(AVG(avg_ttft_ms) AS BIGINT) AS avg_ttft_ms,
+            CAST(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY avg_ttft_ms) AS BIGINT) AS p95_ttft_ms,
+            COALESCE((SELECT COUNT(*) <include refid="visibleEvents"/> AND <include refid="toolKind"/> AND e.phase = 'END' AND <include refid="failedStatus"/> <include refid="breakdownRunFilter"/>), 0) AS failed_tool_calls,
+            COALESCE(SUM(guard_blocked_calls), 0) AS guard_blocked_calls,
+            COALESCE((SELECT COUNT(*) <include refid="visibleEvents"/> AND e.kind = 'GUARD' AND e.status != 'REJECTED' <include refid="breakdownRunFilter"/>), 0) AS guard_warned_calls,
+            COALESCE(SUM(circuit_breaker_trips), 0) AS circuit_breaker_trips,
+            COALESCE((SELECT COUNT(*) <include refid="visibleEvents"/> AND e.kind = 'APPROVAL' AND e.status = 'REJECTED' <include refid="breakdownRunFilter"/>), 0) AS approval_rejections,
+            COALESCE(SUM(positive_feedbacks), 0) AS positive_feedbacks,
+            COALESCE(SUM(negative_feedbacks), 0) AS negative_feedbacks
         FROM (<include refid="groupedRuns"/>) grouped
     </select>
     <sql id="breakdownRunFilter">
@@ -188,11 +205,18 @@
         <include refid="visibleEvents"/> AND <include refid="toolKind"/> AND e.phase = 'END' <include refid="breakdownRunFilter"/>
         GROUP BY e.name ORDER BY calls DESC, name ASC
     </select>
+    <select id="summarizeGuards" resultType="top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO$Breakdown">
+        SELECT e.name AS name, COUNT(*) AS calls,
+            COUNT(CASE WHEN e.status = 'REJECTED' OR e.kind = 'CIRCUIT_BREAKER' THEN 1 END) AS failed_calls,
+            CAST(0 AS BIGINT) AS total_tokens, COALESCE(SUM(e.duration_ms),0) AS duration_ms
+        <include refid="visibleEvents"/> AND e.kind IN ('GUARD','CIRCUIT_BREAKER','APPROVAL') <include refid="breakdownRunFilter"/>
+        GROUP BY e.name ORDER BY calls DESC, name ASC
+    </select>
     <select id="selectRootEvents" resultMap="TianxuanAgentObservationEventsPOResultMap">
         SELECT e.id,e.tenant_id,e.org_id,e.dept_id,e.create_user_id,e.create_time,e.update_user_id,e.update_time,e.deleted_at,e.version,
                e.event_id,e.schema_version,e.user_id,e.session_id,e.turn_id,e.run_id,e.parent_run_id,e.root_run_id,e.trace_id,e.sequence,
                e.occurred_at,e.agent_key,e.agent_version,e.source,e.kind,e.phase,e.name,e.status,e.call_id,e.parent_call_id,e.model,e.duration_ms,
-               e.input_tokens,e.output_tokens,e.total_tokens,e.cost_usd,e.error_code,e.digest,
+               e.input_tokens,e.output_tokens,e.total_tokens,e.cost_usd,e.error_code,e.ttft_ms,e.step_index,e.digest,
                CASE WHEN <include refid="contentPredicate"/> THEN e.content ELSE NULL END AS content
         <include refid="visibleEvents"/> AND e.root_run_id = #{rootRunId}
         ORDER BY e.occurred_at ASC,e.run_id ASC,e.sequence ASC,e.event_id ASC LIMIT #{limit}

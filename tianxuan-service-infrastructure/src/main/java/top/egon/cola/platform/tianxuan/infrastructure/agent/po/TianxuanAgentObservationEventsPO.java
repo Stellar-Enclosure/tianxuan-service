@@ -157,6 +157,10 @@ public class TianxuanAgentObservationEventsPO extends EgonModel<TianxuanAgentObs
     private String errorCode;
     @TableField(value = "content", insertStrategy = FieldStrategy.NOT_NULL, updateStrategy = FieldStrategy.NOT_NULL)
     private String content;
+    @TableField(value = "ttft_ms", insertStrategy = FieldStrategy.NOT_NULL, updateStrategy = FieldStrategy.NOT_NULL)
+    private Long ttftMs;
+    @TableField(value = "step_index", insertStrategy = FieldStrategy.NOT_NULL, updateStrategy = FieldStrategy.NOT_NULL)
+    private Integer stepIndex;
     @NotNull(groups = {EgonColaModelValidationGroups.Insert.class, EgonColaModelValidationGroups.Persisted.class})
     @Size(max = 64,
             groups = {EgonColaModelValidationGroups.Insert.class, EgonColaModelValidationGroups.Update.class,

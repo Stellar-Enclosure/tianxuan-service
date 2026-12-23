@@ -6,6 +6,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationQue
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentRunFeedbackCmd;
 public interface AgentObservationDomainService {
     void ingest(long tenantId, AgentObservationEventVO event);
     PageResultRecord<AgentObservationRunVO> listRuns(
@@ -13,4 +14,6 @@ public interface AgentObservationDomainService {
     AgentObservationSummaryVO summarize(long tenantId, AgentObservationScopeVO scope, AgentObservationQuery query);
     AgentObservationDetailVO detail(
             long tenantId, AgentObservationScopeVO scope, AgentObservationScopeVO contentScope, String runId);
+    void submitFeedback(long tenantId, long actorUserId, AgentObservationScopeVO scope,
+            String runId, AgentRunFeedbackCmd cmd);
 }

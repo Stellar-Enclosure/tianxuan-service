@@ -32,7 +32,7 @@ public record AgentObservationEventVO(
         @NotBlank @Size(max = 128) String agentKey,
         @PositiveOrZero Long agentVersion,
         @NotBlank @Pattern(regexp = "CHAT|EXECUTE_SI|PROCESS|RUNTIME_V2") String source,
-        @NotBlank @Pattern(regexp = "RUN|MODEL|TOOL|SANDBOX|SKILL|RAG|MCP|WEB|SUB_AGENT|ARTIFACT|CITATION|CONTEXT|MEMORY|APPROVAL|INSTALL|WORKSPACE") String kind,
+        @NotBlank @Pattern(regexp = "RUN|MODEL|TOOL|SANDBOX|SKILL|RAG|MCP|WEB|SUB_AGENT|ARTIFACT|CITATION|CONTEXT|MEMORY|APPROVAL|INSTALL|WORKSPACE|GUARD|CIRCUIT_BREAKER|FEEDBACK") String kind,
         @NotBlank @Pattern(regexp = "START|END|POINT") String phase,
         @NotBlank @Size(max = 256) String name,
         @NotBlank @Pattern(regexp = "RUNNING|COMPLETED|SUCCEEDED|FAILED|CANCELLED|TIMED_OUT|REJECTED|UNKNOWN|WAITING|SUSPENDED") String status,
@@ -45,7 +45,47 @@ public record AgentObservationEventVO(
         @PositiveOrZero Long totalTokens,
         @PositiveOrZero @Digits(integer = 26,fraction = 12) BigDecimal costUsd,
         @Size(max = 128) String errorCode,
-        Map<String,Object> content) {
+        Map<String,Object> content,
+        @PositiveOrZero Long ttftMs,
+        @PositiveOrZero Integer stepIndex) {
+    public AgentObservationEventVO(
+            Integer schemaVersion,
+            String eventId,
+            String tenantId,
+            String userId,
+            String orgId,
+            String deptId,
+            String sessionId,
+            String turnId,
+            String runId,
+            String parentRunId,
+            String rootRunId,
+            String traceId,
+            Long sequence,
+            Instant occurredAt,
+            String agentKey,
+            Long agentVersion,
+            String source,
+            String kind,
+            String phase,
+            String name,
+            String status,
+            String callId,
+            String parentCallId,
+            String model,
+            Long durationMs,
+            Long inputTokens,
+            Long outputTokens,
+            Long totalTokens,
+            BigDecimal costUsd,
+            String errorCode,
+            Map<String, Object> content) {
+        this(schemaVersion, eventId, tenantId, userId, orgId, deptId, sessionId, turnId, runId, parentRunId, rootRunId,
+                traceId, sequence, occurredAt, agentKey, agentVersion, source, kind, phase, name, status, callId,
+                parentCallId, model, durationMs, inputTokens, outputTokens, totalTokens, costUsd, errorCode, content,
+                null, null);
+    }
+
     @Override
     public String toString() {
         return "AgentObservationEvent[" + eventId + "]";

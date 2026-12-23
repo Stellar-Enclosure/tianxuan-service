@@ -13,6 +13,7 @@ import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationQue
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationRunVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationScopeVO;
 import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentObservationSummaryVO;
+import top.egon.cola.platform.tianxuan.domain.agent.entities.AgentRunFeedbackCmd;
 
 @Slf4j
 @Service("agentObservationManage")
@@ -38,5 +39,10 @@ public class AgentObservationManage {
     public AgentObservationDetailVO detail(
             long tenantId, AgentObservationScopeVO scope, AgentObservationScopeVO contentScope, String runId) {
         return queryExe.detail(tenantId, scope, contentScope, runId);
+    }
+
+    public void submitFeedback(long tenantId, long actorUserId, AgentObservationScopeVO scope,
+            String runId, AgentRunFeedbackCmd cmd) {
+        ingestCmdExe.submitFeedback(tenantId, actorUserId, scope, runId, cmd);
     }
 }

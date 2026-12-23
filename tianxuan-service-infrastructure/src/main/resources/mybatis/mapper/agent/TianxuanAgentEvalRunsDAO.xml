@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="top.egon.cola.platform.tianxuan.infrastructure.agent.dao.TianxuanAgentEvalRunsDAO">
+    <resultMap id="TianxuanAgentEvalRunsPOResultMap" type="top.egon.cola.platform.tianxuan.infrastructure.agent.po.TianxuanAgentEvalRunsPO">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="org_id" property="orgId"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="create_user_id" property="createUserId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_user_id" property="updateUserId"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted_at" property="deletedAt"/>
+        <result column="version" property="version"/>
+        <result column="eval_run_code" property="evalRunCode"/>
+        <result column="suite_name" property="suiteName"/>
+        <result column="suite_type" property="suiteType"/>
+        <result column="agent_key" property="agentKey"/>
+        <result column="agent_version" property="agentVersion"/>
+        <result column="prompt_version" property="promptVersion"/>
+        <result column="model_alias" property="modelAlias"/>
+        <result column="baseline_run_id" property="baselineRunId"/>
+        <result column="status" property="status"/>
+        <result column="total_cases" property="totalCases"/>
+        <result column="passed_cases" property="passedCases"/>
+        <result column="failed_cases" property="failedCases"/>
+        <result column="pass_rate" property="passRate"/>
+        <result column="avg_steps" property="avgSteps"/>
+        <result column="avg_tokens" property="avgTokens"/>
+        <result column="avg_duration_ms" property="avgDurationMs"/>
+        <result column="security_block_rate" property="securityBlockRate"/>
+        <result column="metrics_json" property="metricsJson"/>
+        <result column="case_results_json" property="caseResultsJson"/>
+        <result column="started_at" property="startedAt"/>
+        <result column="finished_at" property="finishedAt"/>
+    </resultMap>
+    <sql id="columns">id, tenant_id, org_id, dept_id, create_user_id, create_time, update_user_id, update_time, deleted_at, version, eval_run_code, suite_name, suite_type, agent_key, agent_version, prompt_version, model_alias, baseline_run_id, status, total_cases, passed_cases, failed_cases, pass_rate, avg_steps, avg_tokens, avg_duration_ms, security_block_rate, metrics_json, case_results_json, started_at, finished_at</sql>
+    <select id="selectActiveById" resultMap="TianxuanAgentEvalRunsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_eval_runs WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+    <select id="selectActiveByIds" resultMap="TianxuanAgentEvalRunsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_eval_runs WHERE deleted_at IS NULL
+        <choose>
+            <when test="ids != null and ids.size() &gt; 0">
+                AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+    <update id="deleteVersionedById">
+        UPDATE tianxuan_agent_eval_runs
+        SET deleted_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+            update_user_id = #{et.updateUserId},
+            update_time = #{et.updateTime},
+            version = version + 1
+        WHERE id = #{et.id} AND deleted_at IS NULL AND version = #{MP_OPTLOCK_VERSION_ORIGINAL}
+    </update>
+    <sql id="filterWhere">
+        WHERE tenant_id = #{tenantId} AND deleted_at IS NULL
+        <if test="query.suiteType != null and query.suiteType != ''">AND suite_type = #{query.suiteType}</if>
+        <if test="query.agentKey != null and query.agentKey != ''">AND agent_key = #{query.agentKey}</if>
+        <if test="query.status != null and query.status != ''">AND status = #{query.status}</if>
+    </sql>
+    <select id="countRuns" resultType="long">
+        SELECT COUNT(*) FROM tianxuan_agent_eval_runs <include refid="filterWhere"/>
+    </select>
+    <select id="selectRuns" resultMap="TianxuanAgentEvalRunsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_eval_runs <include refid="filterWhere"/>
+        ORDER BY started_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="selectActiveByTenantAndId" resultMap="TianxuanAgentEvalRunsPOResultMap">
+        SELECT <include refid="columns"/> FROM tianxuan_agent_eval_runs
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted_at IS NULL
+    </select>
+</mapper>

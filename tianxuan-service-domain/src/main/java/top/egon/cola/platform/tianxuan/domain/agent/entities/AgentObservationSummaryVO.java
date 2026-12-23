@@ -20,7 +20,18 @@ public record AgentObservationSummaryVO(
         Long avgDurationMs,
         Long p95DurationMs,
         BigDecimal costUsd,
+        Double avgSteps,
+        Long avgTtftMs,
+        Long p95TtftMs,
+        long failedToolCalls,
+        long guardBlockedCalls,
+        long guardWarnedCalls,
+        long circuitBreakerTrips,
+        long approvalRejections,
+        long positiveFeedbacks,
+        long negativeFeedbacks,
         List<Breakdown> models,
-        List<Breakdown> tools) {
+        List<Breakdown> tools,
+        List<Breakdown> guards) {
     public record Breakdown(String name, long calls, long failedCalls, long totalTokens, long durationMs) {}
 }

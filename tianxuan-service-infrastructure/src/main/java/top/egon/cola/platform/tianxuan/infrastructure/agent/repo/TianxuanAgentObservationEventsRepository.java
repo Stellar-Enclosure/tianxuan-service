@@ -62,6 +62,11 @@ public class TianxuanAgentObservationEventsRepository
         return baseMapper.summarizeTools(tenantId, scope, query);
     }
 
+    public List<AgentObservationSummaryVO.Breakdown> summarizeGuards(
+            long tenantId, AgentObservationScopeVO scope, AgentObservationQuery query) {
+        return baseMapper.summarizeGuards(tenantId, scope, query);
+    }
+
     public List<TianxuanAgentObservationEventsPO> selectRootEvents(long tenantId, AgentObservationScopeVO scope,
             AgentObservationScopeVO contentScope, String rootRunId, int limit) {
         return baseMapper.selectRootEvents(tenantId, scope, contentScope, rootRunId, limit);

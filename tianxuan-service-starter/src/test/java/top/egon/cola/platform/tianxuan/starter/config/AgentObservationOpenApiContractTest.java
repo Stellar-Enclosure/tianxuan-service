@@ -51,7 +51,7 @@ class AgentObservationOpenApiContractTest {
                 Arrays.stream(controllerType.getDeclaredMethods())
                         .filter(method -> method.isAnnotationPresent(io.swagger.v3.oas.annotations.Operation.class))
                         .toList();
-        assertThat(methods).hasSize(4);
+        assertThat(methods).hasSize(5);
         for (var method : methods) {
             String operationId = method.getAnnotation(io.swagger.v3.oas.annotations.Operation.class).operationId();
             assertThat(operationId).endsWith("V1");
@@ -101,7 +101,9 @@ class AgentObservationOpenApiContractTest {
                     String document = generator.generate(List.of("tianxuan")).get("tianxuan");
                     assertThat(document).contains("tianxuanAgentObservationIngestV1", "tianxuanAgentObservationRunsV1",
                             "tianxuanAgentObservationSummaryV1", "tianxuanAgentObservationRunDetailV1",
-                            "\"pageSize\"", "\"includeContent\"", "\"p95DurationMs\"", "\"rootRunId\"")
+                            "tianxuanAgentObservationFeedbackV1",
+                            "\"pageSize\"", "\"includeContent\"", "\"p95DurationMs\"", "\"rootRunId\"",
+                            "\"guardBlockedCalls\"", "\"circuitBreakerTrips\"")
                             .contains("\"exposure\":\"INTERNAL\"", "\"exposure\":\"EXTERNAL\"");
                 });
     }

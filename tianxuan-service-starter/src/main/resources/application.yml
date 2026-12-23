@@ -148,7 +148,7 @@ egon:
           enabled: true
           require-context: false
           # Observation events use immutable original actor ownership, never producer create_user_id.
-          ignored-tables: [tianxuan_agent_observation_events]
+          ignored-tables: [tianxuan_agent_observation_events, tianxuan_agent_eval_cases, tianxuan_agent_eval_runs]
         audit:
           user-id-mdc-key: userId
         pagination:
@@ -205,6 +205,12 @@ egon:
               password: "${ORGANIZATION_SHARDING_PASSWORD:}"
           tables:
             tianxuan_agent_observation_events:
+              type: SINGLE
+              data-source: master_data
+            tianxuan_agent_eval_cases:
+              type: SINGLE
+              data-source: master_data
+            tianxuan_agent_eval_runs:
               type: SINGLE
               data-source: master_data
             tianxuan_dtp_audit_events:

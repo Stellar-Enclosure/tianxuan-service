@@ -31,7 +31,7 @@ public class AgentObservationQuery {
     private Instant to;
     @Pattern(
             regexp =
-                    "RUN|MODEL|TOOL|SANDBOX|SKILL|RAG|MCP|WEB|SUB_AGENT|ARTIFACT|CITATION|CONTEXT|MEMORY|APPROVAL|INSTALL|WORKSPACE")
+                    "RUN|MODEL|TOOL|SANDBOX|SKILL|RAG|MCP|WEB|SUB_AGENT|ARTIFACT|CITATION|CONTEXT|MEMORY|APPROVAL|INSTALL|WORKSPACE|GUARD|CIRCUIT_BREAKER|FEEDBACK")
     private String kind;
     @Size(max = 256)
     private String model;
